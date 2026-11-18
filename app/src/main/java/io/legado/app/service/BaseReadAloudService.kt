@@ -1691,24 +1691,12 @@ abstract class BaseReadAloudService : BaseService(),
         )
         mediaSessionCompat.setCallback(object : MediaSessionCompat.Callback() {
             override fun onPlay() {
-                // 阅读页开着时播放/暂停交给蓝牙映射（可能映射成别的动作）
-                if (!MediaButtonReceiver.handleReaderMediaKey(
-                        this@BaseReadAloudService,
-                        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-                    )
-                ) {
-                    resumeReadAloud()
-                }
+                // 通知栏/锁屏等传输控制直接执行；蓝牙映射只作用于真实媒体键（广播/onMediaButtonEvent）
+                resumeReadAloud()
             }
 
             override fun onPause() {
-                if (!MediaButtonReceiver.handleReaderMediaKey(
-                        this@BaseReadAloudService,
-                        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-                    )
-                ) {
-                    pauseReadAloud()
-                }
+                pauseReadAloud()
             }
 
             override fun onSkipToNext() {
