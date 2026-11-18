@@ -307,7 +307,7 @@ Activity 页面标题和正文标题不是“弹窗头”，不得为追求无�
   - ⚠️ **在 `onCreate` / `onViewCreated` 里注册布局回调是最高危场景**：此时控件必然未 attach。10024 的「朗读面板定位就绪才显示」重放时踩中此坑，10095~10100 期间「听书状态重进阅读页」必崩。
   - 回归锁：`ReadAloudPanelPositionGuardTest.panelsArePositionedBeforeRevealed` 含**反向断言**，禁止该函数体内再出现 `viewTreeObserver` / `removeOnGlobalLayoutListener`。
 
-- **蓝牙按键映射与音量键：6 项与上游的有意差异不得合回上游形态**（台账 `docs/朗读引擎-上游对齐差异台账.md`）：① 音量键翻页闸门 `volumeKeyPage`/`volumeKeyPageOnPlay` 必须保留（上游已删），`handleVolumeKey` 里 `ACTION_PREVIOUS_PAGE`/`ACTION_NEXT_PAGE` **必须走 `handleKeyPage(direction, longPress)`**，否则长按连翻十几页并丢掉 600ms 防抖；② 音量键朗读态默认动作是翻页不是 `ACTION_NONE`（否则开了闸门的用户按键无反应）；③ 播放暂停键未朗读时走 `MediaButtonReceiver.readAloud()`，不得直调 `ui.toggleReadAloud()`（会绕过 `readAloudByMediaButton`/`mediaButtonOnExit`/`MEDIA_BUTTON`）；④ `readerInstanceRef` 只在 `onStart` 设置、**只在真 onDestroy 清**（`onStop` 里清会让熄屏蓝牙翻页失效）；⑤ 书源音频的预测字幕**只在绑定成功后**才替换 `mapping`（上游先替换后 bind，本服务 `sessionChapterCanStartWithoutText = true`，返回 null 后永不重试⇒整章预测静默失效）；⑥ 预测位置发布门槛必须走 `shouldPublishTextPosition(...)` 并同时管页码与 TTS 位置事件。回归锁 `BluetoothKeyMappingGuardTest` / `SourceAudioChapterTimerGuardTest` / `PredictedTextPositionTest`。
+- **蓝牙按键映射与音量键：7 项与上游的有意差异不得合回上游形态**（台账 `docs/朗读引擎-上游对齐差异台账.md`）：① 音量键翻页闸门 `volumeKeyPage`/`volumeKeyPageOnPlay` 必须保留（上游已删），`handleVolumeKey` 里 `ACTION_PREVIOUS_PAGE`/`ACTION_NEXT_PAGE` **必须走 `handleKeyPage(direction, longPress)`**，否则长按连翻十几页并丢掉 600ms 防抖；② 音量键朗读态默认动作是翻页不是 `ACTION_NONE`（否则开了闸门的用户按键无反应）；③ 播放暂停键未朗读时走 `MediaButtonReceiver.readAloud()`，不得直调 `ui.toggleReadAloud()`（会绕过 `readAloudByMediaButton`/`mediaButtonOnExit`/`MEDIA_BUTTON`）；④ `readerInstanceRef` 只在 `onStart` 设置、**只在真 onDestroy 清**（`onStop` 里清会让熄屏蓝牙翻页失效）；⑤ 书源音频的预测字幕**只在绑定成功后**才替换 `mapping`（上游先替换后 bind，本服务 `sessionChapterCanStartWithoutText = true`，返回 null 后永不重试⇒整章预测静默失效）；⑥ 预测位置发布门槛必须走 `shouldPublishTextPosition(...)` 并同时管页码与 TTS 位置事件；⑦ **通知栏/锁屏的媒体会话 `onPlay()`/`onPause()` 必须直通 `resumeReadAloud()`/`pauseReadAloud()`**，禁止再先问 `handleReaderMediaKey(KEYCODE_MEDIA_PLAY_PAUSE)`（阅读页存活时该键默认 `ACTION_NONE` + `consumeWhenNone` 会吞掉暂停/继续；10128 修复）。回归锁 `BluetoothKeyMappingGuardTest` / `SourceAudioChapterTimerGuardTest` / `PredictedTextPositionTest` / `ReadAloudNotificationTransportGuardTest`。
 - **蓝牙按键映射入口在阅读菜单**（`R.id.menu_bluetooth_key_mapping`），**不在**朗读设置里；朗读设置 Basic 组只有「蓝牙朗读切段间隔」一行。`mediaButtonPerNext` 已按上游删除（常量、读点、pref 行、文案全删），不要复活。
 - **阅读排版预设按数组下标寻址**：`DefaultData.readConfigs` 由 `ReadBookConfig.getConfig(index)` 直接取用，`readStyleSelect` 是 **Int**。**只允许在数组末尾追加**，改名安全但要同步 `BuiltinPresetAssetTest.READ_PRESET_HEAD`；插入/重排会让存量用户当前排版整体位移。唯一比较预设**名字**的地方是 `ReadBookConfig.kt` 的 `isOldFormatConfigList`（旧格式迁移），改名经实跑验证不影响其布尔结果（下标 0 先命中 `||` 短路）。
 - **语言裁剪边界**：`resConfigs "zh"` **会裁掉同语言 region 变体**（`zh-rHK`/`zh-rTW` 与繁体、其他语言一样被裁，只保留精确 `zh`）。产物实测 `locales: '--_--' 'zh'`、`unzip` 中 HK/TW 计数为 0，故 `values-zh-rHK|rTW` 是**不进 APK 的死资源**（已于 10038 删除），不存在"HK/TW 回退到简体或英文"的情形。详见 §6 的语言裁剪边界注。
@@ -397,11 +397,24 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10128` 递增**。
+> **下一次交付 versionCode 从 `10129` 递增**。
 
 ---
 
-- ✅ **10127（`3.26.111613c`）—— 当前交付，未发布**（书架标签行记住上次选中的分组）：
+- ✅ **10128（`3.26.111814c`）—— 当前交付，未发布**（修复通知栏暂停/继续在阅读页存活时被蓝牙映射吞掉）：
+  - 分支 **main**。**无 DB 迁移**（版本仍 117）。提交 `35f26ef1`（代码 + 台账 + 回归锁）。
+  - **复现（模拟器 10127 + MultiTTS，《星际：从清洁工开始》第2章(1)）**：阅读页仍 started 时，系统媒体卡片点暂停只出 `MediaSessionService ... reason:MediaSessionRecord:pause`，App 无 `[朗读] 状态事件`、位置事件继续；点继续同样只有 `...:play`。回桌面使 `ReadBookActivity` onStop 后同一按钮正常（`状态事件:3 isRun:true pause:true`）；`adb shell cmd media_session dispatch pause` 只到 `MediaButtonReceiver Receive mediaButton event, keycode:127`（被映射吞掉）。所以失效与否取决于阅读页是否还活着，表现为“有时候”。
+  - **根因**：`BaseReadAloudService.initMediaSession()` 的 `onPlay()`/`onPause()` 先调 `MediaButtonReceiver.handleReaderMediaKey(KEYCODE_MEDIA_PLAY_PAUSE)`；阅读页存活时 `ReadBookActivity.handleBluetoothMediaKey` 命中该键，默认 `ACTION_NONE` 且 `consumeWhenNone = true` ⇒ 返回 true（已消费），`resumeReadAloud()`/`pauseReadAloud()` 不执行。10117（`17f6a213`）引入。
+  - **修法**：`onPlay()`/`onPause()` 直通 `resumeReadAloud()`/`pauseReadAloud()`，不再经过映射；`onMediaButtonEvent` → `MediaButtonReceiver.handleIntent` 与 `setMediaButtonReceiver` 保持不动（真实蓝牙/耳机键仍走映射，接收器 `abortBroadcast()` 不会落到这两个回调）。`onSkip*` 未改。
+  - **台账**：`docs/朗读引擎-上游对齐差异台账.md` §2 新增第 8 条、§3 修正「通知栏与硬件键共用分支」的旧结论。
+  - **回归锁**：`app/src/test/java/io/legado/app/service/ReadAloudNotificationTransportGuardTest.kt` 2 项（onPlay/onPause 不得出现 `handleReaderMediaKey`/`if (`，onMediaButtonEvent + setMediaButtonReceiver 仍保留）；已 stash 回退验证 RED，修复后 GREEN。
+  - **单测**：`testAppReleaseUnitTest` 367 项 / 10 项既有失败（`CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1，与 10127 同基线，无新增）。
+  - **模拟器回归（`emulator-5554`，10127→10128，`firstInstallTime` 仍 `2026-10-15 18:55:12`）**：阅读页前台 + 通知栏：暂停 → `状态事件:3 pause:true` + 会话 `PAUSED`、无新 utterance；继续 → `状态事件:1 pause:false` + 新 utterance；连续 3 轮暂停/继续全部正常。回桌面（阅读页 onStop）后暂停/继续仍正常。阅读页前台执行 `adb shell cmd media_session dispatch pause` 仍只到 `MediaButtonReceiver`、无状态事件（硬件/蓝牙键映射行为未回退）。`crash` buffer 本应用 0 条。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `10995f38c9f0e0f335d5ed2ebf112e4f`）+ `legado_sk_3.26.111814c_10128_arm64-v8a.apk`（36,220,879 B）+ `…_（共存版）.apk`（36,220,647 B，md5 `ad003b926806e75cdccad31ee0656deb`）。aapt `io.legado.app.c`/`io.legado.app.sk2` + 10128，apksigner 0。
+  - **`release/` 只留 10128**：10127 的两个包已删（从未发布，需回溯只能重编）。
+  - ⚠️ **未做真机回归**：本次未要求装真机；通知栏卡片在真机（HyperOS/联想）上的传输路径需作者最终确认。若真机仍复现，先看 logcat 是 `reason:MediaSessionRecord:pause`（本修复覆盖）还是 `MediaButtonReceiver Receive mediaButton event`（说明该 ROM 的通知按钮发原始键码，需另行处理）。
+
+- ✅ **10127（`3.26.111613c`）—— 历史交付，未发布**（书架标签行记住上次选中的分组）：
   - 分支 **main**。**无 DB 迁移**（版本仍 117）。提交 `d783babd`。
   - **问题**：在「番茄」标签下退出阅读、重进书架仍停在「番茄」（同会话复现不了），但**冷启动**（force-stop 后重开）会跳回「全部」。`AppConfig.saveTabPosition` 只持久化主分类下标；`BookshelfFragment1.selectedSecondaryGroupId` 纯内存。`selectSavedGroup()` → `switchToPrimaryGroup()` 无条件 `selectSecondaryGroup(defaultSecondaryGroupId())`，无 `defaultShow` 分组时落到 `BookGroup.IdAll`（全部）。
   - **修法**：`PreferKey.bookshelfSecondaryGroupId` + `AppConfig.bookshelfSecondaryGroupId: Long`（默认 `0L` = 从未保存，系统分组为负、自建分组从 1 起，0 不可能合法）；`selectedSecondaryGroupId` 改自定义 setter 统一落盘；`switchToPrimaryGroup(index, restoreSecondaryId: Long? = null)`，只在冷启动/分组列表变化（`selectSavedGroup`）传原始 pref 值，主动点主分类仍走默认，保住「默认显示」优先级。
@@ -420,19 +433,6 @@ uiautomator2 / ADB
   - **验证**：平板 `HA1KAPWG` 10125（复现：书源详情 → 更多菜单 → 登录，对话框止于「大小: text」、无操作行）→ 10126 修复后操作行回到 `[674,2169][1530,2289]`，滚动内容时固定不动；退出无 FATAL。模拟器 10125→10126 覆盖（`firstInstallTime` 仍 `2026-10-15 18:55:12`）启动/书架正常。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `ddad888c17a08181e6e9dd2cca4d8193`）+ `legado_sk_3.26.111611c_10126_arm64-v8a.apk`（36,220,129 B）+ `…_（共存版）.apk`（36,220,246 B，md5 `de7476e3b675cd8cc1d47ee1b7e35667`）。apksigner 0、`io.legado.app.c`/10126 已核对。
   - 手机 `72a2b362`：本次安装时 adb 掉线，后于同日补装成功（`firstInstallTime` 仍 `2026-10-30 17:34:58`）。⚠️ 手机只做装包，不在真机上逐项翻界面验证（作者明确要求）。
-
-- ✅ **10125（`3.26.111419c`）—— 历史交付，未发布**（无头标题镜像落地 + 退后台不杀当前章加载 + 导入确认）：
-  - 分支 **main**。**无 DB 迁移**（版本仍 117）。五个独立提交：`6bb7627e` 标题镜像、`92682bc6` 退后台、`4eb90b5a`+`ffe7e363` webBook/导入确认、`701128be`→`f56637f6`→`28ca3fc8`→`6b354e35` 标题镜像四轮修复（Device 实测逐步收敛）。
-  - **无头标题镜像（HeaderlessDialogChrome）**：`applyHeaderlessDialogChrome` 隐藏 Toolbar 前把 `toolbar.title` 镜像成同样式 TextView（`createTitleMirror`，UiTitle 字体/20sp/primaryTextColor，占 Toolbar 原槽位）；新增扩展 `var Toolbar.headerlessTitle` 供 chrome 之后才拿到标题的对话框后补/同步（`ContentEditDialog` 章节内容异步就绪后 `upTitle()`）；ConstraintLayout 宿主额外执行 `reanchorToolbarChildren`——把原约束到 `tool_bar` 的子项（rv_content 等）重锚到镜像（AGENTS §4 同类规则）；⚠️ 两个必踩坑已有回归性结论：① 镜像 TextView 必须 `id = View.generateViewId()`，否则 `ConstraintSet.clone` 报「All children of ConstraintLayout must have ids」打开即 FATAL；② 不能复用 `toolbar.layoutParams` 实例挂到镜像——两个 child 共享同一 LayoutParams 会让 ConstraintLayout 把镜像解析到 toolbar 的（已 GONE 折叠）widget，镜像 0×0 且重锚定失效，必须 `titleLayoutParams()` 生成独立副本（`copyConstraintsFrom` 在 constraintlayout 2.2.1 不存在，改为逐字段拷贝锚点与 bias）。
-  - **退后台不再杀当前章加载**：`ReadBook.cancelPreDownloadTask()` / `ReadManga.kt` 删掉 `downloadScope.coroutineContext.cancelChildren()`，只保留 `preDownloadTask?.cancel()`——当前章正文加载也跑在共享 `downloadScope`，切章后立刻退后台会把加载一起取消。
-  - **webBook/导入**：并发分页取正文空 `res.body` 由 `!!` 改抛 `ContentEmptyException("并发分页获取正文失败：…")`；`legado://import/readConfig` 改为先 `alert` 确认再导入（新增字符串 `import_read_config`；⚠️ `alert` 的命名参数是 `message` 不是 `msg`）。
-  - **验证**：`testAppReleaseUnitTest` 361 项 / 10 项既有失败同基线（`CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1）；`assembleAppRelease` 4m5s + `assembleAppSk2` 4m2s 成功（正式版 36,220,115 B、共存版 36,220,426 B；aapt `io.legado.app.c`/`io.legado.app.sk2` + 10125，apksigner 0）。
-  - **模拟器回归（`emulator-5554`，10124→10125，`firstInstallTime` 仍 `2026-10-15 18:55:12`）**：BookmarkDialog（LinearLayout 根）标题「书签」+ 章节行正常；ContentEditDialog（ConstraintLayout 根）标题「星际：从清洁工开始」成为正文首行、内容不再盖住标题、底部动作行「保存/重置/拷贝所有」正常；中途无 FATAL。
-  - **真机回归（2026-11-15，两机均 10122→10125 跳版覆盖）**：
-    - 平板 `HA1KAPWG`：`firstInstallTime` 仍 `2026-10-30 14:00:50`；书签弹窗标题「书签」占首行 `[40,153][1560,290]`、章节名紧接其下；编辑内容弹窗（ConstraintLayout）标题在 `[0,98][1600,235]`、正文从 y=235 开始、底部 保存/重置/拷贝所有 齐全；离线缓存 Alert 标题为内容首行；朗读连读到 utterance 110、跨页 `跟随写显示 pos:4021`、速率校准 512 字/分，退桌面 12 秒仍在后台继续，点暂停后 `状态事件:3 isRun:true pause:true` + `act=pause` 且无新 utterance；`crash` buffer 本应用 0 条。
-    - 手机 `72a2b362`：`firstInstallTime` 仍 `2026-10-30 17:34:58`；书签弹窗标题「书签」`[44,138][1036,296]`、章节名紧接 y=296；`crash` 0 条，返回书架正常。
-    - ⚠️ 两机均**未跑**「退后台不杀当前章加载」的秒级卡点复现（时序修复，靠代码审查+模拟器覆盖）。
-  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `60062bc718d3ce8c628fbce4561d918d`）+ 两个版本名包。10121–10124 旧包暂留，删前需作者确认（均从未发布）。
 
 ### 7.1 环境快照（已逐项核对）
 
