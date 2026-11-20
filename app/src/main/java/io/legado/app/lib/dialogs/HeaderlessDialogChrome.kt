@@ -189,6 +189,7 @@ private fun titleLayoutParams(toolbar: Toolbar): ViewGroup.LayoutParams = when (
  */
 private fun reanchorToolbarChildren(parent: ViewGroup, toolbarId: Int, titleId: Int) {
     if (parent !is ConstraintLayout || toolbarId == View.NO_ID) return
+    parent.ensureChildIds()
     val constrained = parent.children.toList().filter { child ->
         child.id != titleId && child.id != toolbarId &&
             (child.layoutParams as? ConstraintLayout.LayoutParams)?.let {
@@ -199,7 +200,6 @@ private fun reanchorToolbarChildren(parent: ViewGroup, toolbarId: Int, titleId: 
     val cs = ConstraintSet()
     cs.clone(parent)
     constrained.forEach { child ->
-        if (child.id == View.NO_ID) child.id = View.generateViewId()
         val lp = child.layoutParams as ConstraintLayout.LayoutParams
         if (lp.topToBottom == toolbarId) {
             cs.connect(child.id, ConstraintSet.TOP, titleId, ConstraintSet.BOTTOM)
@@ -209,6 +209,14 @@ private fun reanchorToolbarChildren(parent: ViewGroup, toolbarId: Int, titleId: 
         }
     }
     cs.applyTo(parent)
+}
+
+/**
+ * ConstraintSet.clone 遇到没有 id 的子 View 会抛 IllegalArgumentException；
+ * 未声明 id 的 View 在 XML 里很常见，克隆前统一补齐。
+ */
+private fun ViewGroup.ensureChildIds() {
+    children.forEach { if (it.id == View.NO_ID) it.id = View.generateViewId() }
 }
 
 /** 存量对话框在 chrome 安装后仍需更新标题时，用这个入口写，镜像同步可见。 */
@@ -250,6 +258,8 @@ private fun ViewGroup.addBottomActionRow(actionRow: View) {
         )
 
         is ConstraintLayout -> {
+            // ConstraintSet.clone 遇到无 id 子 View 会直接抛异常，必须在 clone 前补齐
+            ensureChildIds()
             val bottomAnchoredChildren = children.toList().filter { child ->
                 (child.layoutParams as? ConstraintLayout.LayoutParams)?.bottomToBottom ==
                     ConstraintSet.PARENT_ID
@@ -269,7 +279,6 @@ private fun ViewGroup.addBottomActionRow(actionRow: View) {
                 connect(actionId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
                 connect(actionId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
                 bottomAnchoredChildren.forEach { child ->
-                    if (child.id == View.NO_ID) child.id = View.generateViewId()
                     clear(child.id, ConstraintSet.BOTTOM)
                     connect(child.id, ConstraintSet.BOTTOM, actionId, ConstraintSet.TOP)
                 }

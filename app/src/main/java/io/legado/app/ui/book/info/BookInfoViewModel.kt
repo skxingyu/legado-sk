@@ -592,10 +592,18 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                     bookData.postValue(settled)
                 }
                 SourceCallBack.callBackBook(SourceCallBack.ADD_BOOK_SHELF, bookSource, settled)
-            }
-            chapterListData.value?.let {
-                appDb.bookChapterDao.insert(*it.toTypedArray())
-                bookData.value?.let { book -> CacheManifestHelper.refreshAsync(book, it) }
+                chapterListData.value?.let { chapters ->
+                    // 合并进了另一条记录（保留其 bookUrl）时不能写当前书的章节：
+                    // bookChapter 的外键是 bookUrl，插旧 url 会直接撞外键，而 execute 会吞掉异常。
+                    if (settled.bookUrl == current.bookUrl) {
+                        appDb.bookChapterDao.insert(*chapters.toTypedArray())
+                        CacheManifestHelper.refreshAsync(settled, chapters)
+                    } else {
+                        AppLog.put(
+                            "加书架：已合并到既有记录 ${settled.bookUrl}，跳过旧目录写入 ${current.bookUrl}"
+                        )
+                    }
+                }
             }
             inBookshelf = true
         }.onSuccess {

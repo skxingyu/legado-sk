@@ -36,14 +36,18 @@ fun Context.toastOnUiBrief(message: Int, durationMs: Long = BRIEF_TOAST_MS) {
 
 fun Context.toastOnUiBrief(message: CharSequence?, durationMs: Long = BRIEF_TOAST_MS) {
     toastOnUi(message, Toast.LENGTH_SHORT)
-    // 到点主动取消，得到远短于 LENGTH_SHORT 的一闪效果。
-    briefToastTimeout?.let { briefHandler.removeCallbacks(it) }
-    val timeout = Runnable {
-        toast?.cancel()
-        briefToastTimeout = null
+    // 到点只取消本次创建的实例：期间别处弹出的 Toast 不能跟着被提前取消。
+    // 必须和 toastOnUi 在同一个主线程队列里取实例，否则可能取到上一个 toast。
+    runOnUI {
+        val target = toast ?: return@runOnUI
+        briefToastTimeout?.let { briefHandler.removeCallbacks(it) }
+        val timeout = Runnable {
+            if (toast === target) toast?.cancel()
+            briefToastTimeout = null
+        }
+        briefToastTimeout = timeout
+        briefHandler.postDelayed(timeout, durationMs)
     }
-    briefToastTimeout = timeout
-    briefHandler.postDelayed(timeout, durationMs)
 }
 
 private val briefHandler by lazy { buildMainHandler() }

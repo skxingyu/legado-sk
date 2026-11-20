@@ -61,6 +61,7 @@ class MobiFile(var book: Book) {
             return getMFile(book).upBookInfo()
         }
 
+        @Synchronized
         fun clear() {
             // SK 定制：置空前显式关闭文件描述符，避免 fd 滞留
             mFile?.fileDescriptor?.let { runCatching { it.close() } }
@@ -84,6 +85,8 @@ class MobiFile(var book: Book) {
     private fun readMobi(): MobiBook? {
         return kotlin.runCatching {
             BookHelp.getBookPFD(book)?.let {
+                // 解析失败重试会再取一次 PFD：旧句柄必须先关，否则每失败一次泄漏一个 fd
+                fileDescriptor?.let { old -> runCatching { old.close() } }
                 fileDescriptor = it
                 MobiReader().readMobi(it)
             }

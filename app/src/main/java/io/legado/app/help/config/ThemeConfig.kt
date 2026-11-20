@@ -435,8 +435,14 @@ object ThemeConfig {
 
     fun save() {
         val json = GSON.toJson(configList)
-        FileUtils.delete(configFilePath)
-        FileUtils.createFileIfNotExist(configFilePath).writeText(json)
+        // 先写临时文件再重命名：原实现「删旧文件 → 再写」中间进程被杀会留下空/半截配置
+        val tmpFile = File(configFilePath + ".tmp")
+        tmpFile.parentFile?.mkdirs()
+        tmpFile.writeText(json)
+        if (!tmpFile.renameTo(File(configFilePath))) {
+            FileUtils.delete(configFilePath)
+            tmpFile.renameTo(File(configFilePath))
+        }
     }
 
     fun delConfig(index: Int) {

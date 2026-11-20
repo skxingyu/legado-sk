@@ -437,7 +437,11 @@ object AppWebDav {
             WebDav(url, authorization).download().let { byteArray ->
                 val json = String(byteArray)
                 if (json.isJson()) {
-                    return GSON.fromJsonObject<BookProgress>(json).getOrNull()
+                    // SK 定制（审查修复 N1 续）：合法 JSON 但不是 BookProgress 对象（{}、数组、
+                    // 结构被写坏）同样不能当成"云端无进度"，否则本地旧值会覆盖云端。
+                    return GSON.fromJsonObject<BookProgress>(json).getOrElse {
+                        error("进度文件不是 BookProgress 对象: ${json.take(80)}")
+                    }
                 }
                 // SK 定制（审查修复 N1）：HTTP 下载成功但内容非合法 JSON（文件被写坏、
                 // 半途上传残留、BOM/多余字符），绝不能当成"云端无进度"而上传本地进度覆盖。

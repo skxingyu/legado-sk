@@ -337,6 +337,9 @@ class ExportBookService : BaseService() {
         if (exportJob?.isActive == true) {
             return
         }
+        // 计数属于本次导出批次：Service 可能被反复启动，不归零会把历史批次算进来
+        succeededExports = 0
+        failedExports = 0
         exportJob = lifecycleScope.launch {
             while (isActive) {
                 val (bookUrl, exportConfig) = waitExportBooks.entries.firstOrNull() ?: let {
