@@ -397,11 +397,22 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10129` 递增**。
+> **下一次交付 versionCode 从 `10130` 递增**。
 
 ---
 
-- ✅ **10128（`3.26.111814c`）—— 当前交付，未发布**（修复通知栏暂停/继续在阅读页存活时被蓝牙映射吞掉）：
+- ✅ **10129（`3.26.112013c`）—— 当前交付，未发布**（全仓库审计后的 20 项修复）：
+  - 分支 **main**。**无 DB 迁移**（版本仍 117）。提交 `d2501b7b`（安全路径）、`7389ee87`（媒体缓存）、`fd33eaff`（朗读服务）、`bf063b77`（阅读界面）、`9b3e36eb`（数据/UI）。
+  - **来源**：本版先做只读审计（27 项：5 P1 / 7 P2 / 15 P3，报告 `test-records/audit-20261120/`，方案 `FIX-PLAN.md`），作者选定范围后修 **20 项**：跳过 P1-2（Web 服务鉴权，见下「已知遗留」）、P2-07（备份 KDF）、P3-02/06/09/11/15（复核后证伪或缺收益）。
+  - **P1 修复**：①`SafeDirName.requireSafeChildDirName` 统一校验主题/封面集 `dirName`，`ThemePackageManager.importZipInternal`、`CoverCollectionManager` 导入前拒绝穿越（否则 `FileUtils.delete(deleteRootDir = true)` 可删包外目录）；`BookController.addLocalBook` 拒路径分隔符、`getCover` 只认 cache/files 内路径。②每书 `SimpleCache` 改 `NoOpCacheEvictor`（下载与播放共用目录，LRU 会把已下载内容逐出）。③`MediaStreamCacheJanitor.sweepFolder` 删流缓存前走 `shouldSweepStreamDir`，**命中完成标记的目录保留**（原先绕过标记，退出朗读 8s 后连带删掉已下载音频）。④`SourceAudioReadAloudService.pauseReadAloud` 递增 `playbackGeneration` 并取消 `resolveJob`。⑤`ReadBookActivity.tryReadAloudPanelBottomMargin` 在页脚 GONE 时按 `paddingBottom` 定位（新增 `PageView.footerVisible`），页脚隐藏时朗读面板不再永不出现。
+  - **P2/P3 修复**：`HttpReadAloudService` 队尾错误清队列后按 `streamReadAloudAudio` 重新入队；`TTSReadAloudService` 的 wavPlayer 改 lazy、`realtimePending` 加锁、换合成文件前删旧 wav；`handleBluetoothMediaKey` 收 `longPress` 让蓝牙翻页键走 `handleKeyPage`；`BookInfoViewModel.addToBookshelf` 按 settled 身份决定是否插章节（避免合并后撞外键）；`MobiFile.clear` 加锁、`readMobi` 重试前关旧 fd；`ThemeConfig.save` 先写 `.tmp` 再 rename；`CacheDao` 前缀 LIKE 先双写反斜杠；`AppWebDav.getBookProgress` 解析失败即报错；`ExportBookService` 每批导出前清零计数；`ToastUtils.toastOnUiBrief` 只取消自己那个 toast；`HeaderlessDialogChrome` 在 `ConstraintSet.clone` 前给无 id 子项补 id。
+  - **单测**：`testAppReleaseUnitTest` **372 项 / 10 失败 / 1 跳过**，失败集与 10128 一致（`CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1），无新增；新增 `SafeDirNameTest` 3 项、`MediaStreamCacheBudgetTest.sweepSkipsDownloadedDirs`、`ReadAloudPanelPositionGuardTest.hiddenFooterStillPositionsPanel`。
+  - **模拟器回归（`emulator-5554`，10128→10129，`firstInstallTime` 仍 `2026-10-15 18:55:12`）**：书架/阅读页正常；页脚可见时朗读面板出现「暂停播放」；把页脚改「隐藏」后页脚消失而**面板仍显示**（P1-5 修复实证，截图 `test-records/verify-10129/`），随后已把页脚改回「显示」。全程 `logcat -b crash` 本应用 0 条、`I/Legado` 无 error。
+  - ⚠️ **未回归**：主题管理页（模拟器多次边缘滑动未打开 drawer）⇒ 主题包路径校验与 `ThemeConfig.save` 原子写只有单测+代码审查；未装真机。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `a99cb293fe2ebb3c3b09d021cedf0601`）+ `legado_sk_3.26.112013c_10129_arm64-v8a.apk`（36,222,245 B）+ `…_（共存版）.apk`（36,222,248 B，md5 `1bb66b49b79b19e928e6e196c986f9c2`）。aapt `io.legado.app.c`/`io.legado.app.sk2` + 10129，apksigner 0。`release/` 只留 10129（10128 两包已删）。
+  - **已知遗留（本轮刻意不做）**：`Web/HttpServer` 零鉴权 + 反射 Origin（上游继承，仅记录风险）；备份口令 KDF 强度；`exportWebDav` 三处未接异常、恢复回滚不含 DB（不修的上游缺陷，见 §4）。
+
+- ✅ **10128（`3.26.111814c`）—— 历史交付，未发布**（修复通知栏暂停/继续在阅读页存活时被蓝牙映射吞掉）：
   - 分支 **main**。**无 DB 迁移**（版本仍 117）。提交 `35f26ef1`（代码 + 台账 + 回归锁）。
   - **复现（模拟器 10127 + MultiTTS，《星际：从清洁工开始》第2章(1)）**：阅读页仍 started 时，系统媒体卡片点暂停只出 `MediaSessionService ... reason:MediaSessionRecord:pause`，App 无 `[朗读] 状态事件`、位置事件继续；点继续同样只有 `...:play`。回桌面使 `ReadBookActivity` onStop 后同一按钮正常（`状态事件:3 isRun:true pause:true`）；`adb shell cmd media_session dispatch pause` 只到 `MediaButtonReceiver Receive mediaButton event, keycode:127`（被映射吞掉）。所以失效与否取决于阅读页是否还活着，表现为“有时候”。
   - **根因**：`BaseReadAloudService.initMediaSession()` 的 `onPlay()`/`onPause()` 先调 `MediaButtonReceiver.handleReaderMediaKey(KEYCODE_MEDIA_PLAY_PAUSE)`；阅读页存活时 `ReadBookActivity.handleBluetoothMediaKey` 命中该键，默认 `ACTION_NONE` 且 `consumeWhenNone = true` ⇒ 返回 true（已消费），`resumeReadAloud()`/`pauseReadAloud()` 不执行。10117（`17f6a213`）引入。
@@ -425,14 +436,6 @@ uiautomator2 / ADB
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `ed0a94a6158df29fd91f97052294103e`）+ `legado_sk_3.26.111613c_10127_arm64-v8a.apk`（36,220,915 B）+ `…_（共存版）.apk`（36,220,708 B）。aapt `io.legado.app.c`/`io.legado.app.sk2` + 10127，apksigner 0。
   - **`release/` 只留 10127**：2026-11-16 作者指示清理本地包，10121–10126 已删除（全部从未发布 Release，需回溯只能重编）。
   - **手机 `72a2b362`**：2026-11-16 13:47 覆盖安装 10127（`firstInstallTime` 仍 `2026-10-30 17:34:58`，`lastUpdateTime` 13:47:20），`crash` buffer 本应用 0 条。⚠️ 手机只装包、不翻界面验证（作者明确要求）。
-
-- ✅ **10126（`3.26.111611c`）—— 历史交付，未发布**（修复无头化把登录弹窗底部操作行挤出可视区域）：
-  - 分支 **main**。**无 DB 迁移**（版本仍 117）。提交 `92e21932`。
-  - **根因**：`DialogExtensions.resolveFloatingDialogWidth` 同文件的 `Dialog.setLayoutWrapMaxHeight` 假设「面板第 0 个子项就是 Toolbar」，用它的实测高度给内容区预留空间。10125 无头化把标题镜像插到 Toolbar 原槽位（仍是 index 0），于是预留高度按镜像算、而 GONE 的 Toolbar 实际不占位 —— 差出一整行，末尾的底部操作行（`确认 / 查看登录头 / 删除登录头 / 日志`）被推到弹窗可视区之外；平板完全看不见，手机只露半截。
-  - **修法**：改为累加「除滚动容器外、所有可见子项（标题镜像 + 底部操作行）的实测高度与 margin」后再给滚动区设高度，不再假设 index 0 是谁。`setLayoutWrapMaxHeight` 全库只有 `SourceLoginDialog` 一个调用点（`SourceLoginDialog.kt:302`），影响面收敛。
-  - **验证**：平板 `HA1KAPWG` 10125（复现：书源详情 → 更多菜单 → 登录，对话框止于「大小: text」、无操作行）→ 10126 修复后操作行回到 `[674,2169][1530,2289]`，滚动内容时固定不动；退出无 FATAL。模拟器 10125→10126 覆盖（`firstInstallTime` 仍 `2026-10-15 18:55:12`）启动/书架正常。
-  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `ddad888c17a08181e6e9dd2cca4d8193`）+ `legado_sk_3.26.111611c_10126_arm64-v8a.apk`（36,220,129 B）+ `…_（共存版）.apk`（36,220,246 B，md5 `de7476e3b675cd8cc1d47ee1b7e35667`）。apksigner 0、`io.legado.app.c`/10126 已核对。
-  - 手机 `72a2b362`：本次安装时 adb 掉线，后于同日补装成功（`firstInstallTime` 仍 `2026-10-30 17:34:58`）。⚠️ 手机只做装包，不在真机上逐项翻界面验证（作者明确要求）。
 
 ### 7.1 环境快照（已逐项核对）
 
