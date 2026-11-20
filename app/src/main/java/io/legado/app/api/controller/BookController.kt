@@ -2,6 +2,7 @@ package io.legado.app.api.controller
 
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import androidx.core.graphics.drawable.toBitmap
 import com.bumptech.glide.Glide
 import io.legado.app.api.ReturnData
@@ -67,29 +68,53 @@ object BookController {
      */
     fun getCover(parameters: Map<String, List<String>>): ReturnData {
         val returnData = ReturnData()
-        val coverPath = parameters["path"]?.firstOrNull()
-        val ftBitmap = ImageLoader.loadBitmap(appCtx, coverPath)
-            .override(84, 112)
-            .centerCrop()
-            .submit()
+        // path 来自请求参数：只允许 App 私有目录内的文件或 SAF 内容，否则任意可读图片
+        // 都能通过该接口被读成缩略图（同一接口也是 LAN 未鉴权 Web 服务的入口）。
+        val coverPath = parameters["path"]?.firstOrNull()?.takeIf { isAllowedCoverPath(it) }
         return try {
-            returnData.setData(ftBitmap.get(3, TimeUnit.SECONDS))
+            val bitmap = if (coverPath == null) {
+                defaultCoverBitmap()
+            } else {
+                ImageLoader.loadBitmap(appCtx, coverPath)
+                    .override(84, 112)
+                    .centerCrop()
+                    .submit()
+                    .get(3, TimeUnit.SECONDS)
+            }
+            returnData.setData(bitmap)
         } catch (e: Exception) {
             try {
-                val defaultBitmap = defaultCoverCache.getOrPut(BookCover.defaultDrawable) {
-                    Glide.with(appCtx)
-                        .asBitmap()
-                        .load(BookCover.defaultDrawable.toBitmap())
-                        .override(84, 112)
-                        .centerCrop()
-                        .submit()
-                        .get()
-                }
-                returnData.setData(defaultBitmap)
+                returnData.setData(defaultCoverBitmap())
             } catch (e: Exception) {
                 returnData.setErrorMsg(e.localizedMessage ?: "getCover error")
             }
         }
+    }
+
+    private fun defaultCoverBitmap(): Bitmap =
+        defaultCoverCache.getOrPut(BookCover.defaultDrawable) {
+            Glide.with(appCtx)
+                .asBitmap()
+                .load(BookCover.defaultDrawable.toBitmap())
+                .override(84, 112)
+                .centerCrop()
+                .submit()
+                .get()
+        }
+
+    private fun isAllowedCoverPath(path: String): Boolean {
+        if (path.isBlank()) return false
+        if (path.startsWith("content://")) return true
+        val file = when {
+            path.startsWith("file://") -> Uri.parse(path).path?.let(::File) ?: return false
+            else -> File(path)
+        }
+        return runCatching {
+            val canonical = file.canonicalFile
+            listOf(File(BookHelp.cachePath), appCtx.cacheDir, appCtx.filesDir).any { root ->
+                canonical.startsWith(root.canonicalFile)
+            }
+        }.getOrDefault(false)
     }
 
     /**
@@ -290,6 +315,12 @@ object BookController {
         val returnData = ReturnData()
         val fileName = parameters["fileName"]?.firstOrNull()
             ?: return returnData.setErrorMsg("fileName 不能为空")
+        // fileName 直接参与保存路径拼接：带分隔符或 .. 可写到书籍目录之外。
+        if (fileName.isBlank() || fileName == "." || fileName == ".." ||
+            '/' in fileName || '\\' in fileName || '\u0000' in fileName
+        ) {
+            return returnData.setErrorMsg("fileName 非法：不能包含路径分隔符")
+        }
         val fileData = files["fileData"]
             ?: return returnData.setErrorMsg("fileData 不能为空")
         kotlin.runCatching {

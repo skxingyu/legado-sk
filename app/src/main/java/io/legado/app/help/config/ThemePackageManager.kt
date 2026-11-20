@@ -420,7 +420,10 @@ object ThemePackageManager {
         val packageFile = unzipDir.walkTopDown().firstOrNull { it.isFile && it.name == packageFileName }
             ?: throw IllegalArgumentException("未找到主题配置文件")
         val pkg = GSON.fromJsonObject<Package>(packageFile.readText()).getOrThrow()
-        val dirName = pkg.dirName.ifBlank { pkg.name.normalizeFileName() }
+        val dirName = requireSafeChildDirName(
+            typeDir(pkg.isNightTheme),
+            pkg.dirName.ifBlank { pkg.name.normalizeFileName() }
+        )
         val targetDir = localDir(pkg.isNightTheme, dirName)
         if (targetDir.exists()) {
             FileUtils.delete(targetDir, deleteRootDir = true)

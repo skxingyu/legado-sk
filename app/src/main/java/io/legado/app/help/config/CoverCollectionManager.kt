@@ -237,8 +237,11 @@ object CoverCollectionManager {
             val baseName = rawCollection.name.ifBlank {
                 zipFile.nameWithoutExtension.ifBlank { "Imported collection" }
             }
-            val baseDirName = rawCollection.dirName.ifBlank { baseName.normalizeFileName() }
-                .ifBlank { "collection_${System.currentTimeMillis()}" }
+            val baseDirName = requireSafeChildDirName(
+                typeDir(isNight),
+                rawCollection.dirName.ifBlank { baseName.normalizeFileName() }
+                    .ifBlank { "collection_${System.currentTimeMillis()}" }
+            )
             val dirName = if (overwrite) baseDirName else uniqueDirName(isNight, baseDirName)
             val targetDir = typeDir(isNight).getFile(dirName)
             if (targetDir.exists()) {
