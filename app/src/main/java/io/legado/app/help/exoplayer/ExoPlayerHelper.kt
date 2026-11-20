@@ -16,7 +16,7 @@ import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.ContentMetadata
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -234,13 +234,18 @@ object ExoPlayerHelper {
     private val cacheMap = ConcurrentHashMap<String, Cache>()
     private val cacheLock = Any()
 
-    private fun simpleCache(dir: File, maxBytes: Long): Cache {
+    /**
+     * 每本书一个 SimpleCache，但**不在 Cache 层做淘汰**：离线下载（cacheMedia）与在线播放
+     * 共用同一目录，LRU 淘汰器无法区分二者，会把已下载内容当缓存逐出。淘汰权统一交给
+     * [MediaStreamCacheJanitor]（尊重完成标记 + 全局预算）。
+     */
+    private fun simpleCache(dir: File): Cache {
         val path = dir.absolutePath
         cacheMap[path]?.let { return it }
         return synchronized(cacheLock) {
             cacheMap[path] ?: SimpleCache(
                 dir.apply { mkdirs() },
-                LeastRecentlyUsedCacheEvictor(maxBytes),
+                NoOpCacheEvictor(),
                 databaseProvider
             ).also { cacheMap[path] = it }
         }
@@ -275,14 +280,11 @@ object ExoPlayerHelper {
     }
 
     private fun audioCache(book: Book? = null): Cache {
-        return simpleCache(
-            book?.let(::audioBookCacheDir) ?: legacyAudioCacheDir,
-            MEDIA_STREAM_CACHE_BUDGET_BYTES
-        )
+        return simpleCache(book?.let(::audioBookCacheDir) ?: legacyAudioCacheDir)
     }
 
     private fun videoCache(cacheDir: File? = null): Cache {
-        return simpleCache(cacheDir ?: legacyVideoCacheDir, MEDIA_STREAM_CACHE_BUDGET_BYTES)
+        return simpleCache(cacheDir ?: legacyVideoCacheDir)
     }
 
     private val legacyAudioCacheDir: File

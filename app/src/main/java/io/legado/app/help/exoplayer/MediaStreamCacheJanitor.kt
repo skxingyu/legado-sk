@@ -104,9 +104,13 @@ object MediaStreamCacheJanitor {
             val bookDir = File(BookHelp.cachePath, folder)
             if (!bookDir.isDirectory) return
             val mediaDirs = listOf(
-                File(bookDir, ExoPlayerHelper.VIDEO_BOOK_CACHE_DIR),
-                File(bookDir, ExoPlayerHelper.AUDIO_BOOK_CACHE_DIR),
-            ).filter { it.isDirectory }
+                ExoPlayerHelper.VIDEO_BOOK_CACHE_DIR to ExoPlayerHelper.VIDEO_BOOK_COMPLETE_DIR,
+                ExoPlayerHelper.AUDIO_BOOK_CACHE_DIR to ExoPlayerHelper.AUDIO_BOOK_COMPLETE_DIR,
+            ).mapNotNull { (cacheDirName, completeDirName) ->
+                File(bookDir, cacheDirName).takeIf {
+                    shouldSweepStreamDir(bookDir, cacheDirName, completeDirName)
+                }
+            }
             if (mediaDirs.isEmpty()) return
             ExoPlayerHelper.releaseCacheDirectories(*mediaDirs.toTypedArray())
             mediaDirs.forEach { dir ->

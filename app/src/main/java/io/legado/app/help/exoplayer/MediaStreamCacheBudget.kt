@@ -1,5 +1,7 @@
 package io.legado.app.help.exoplayer
 
+import java.io.File
+
 /**
  * 媒体流缓存的**预算决策纯函数**（不碰 Android / appCtx，可在 JVM 单测求值）。
  *
@@ -56,6 +58,15 @@ fun planMediaCacheEvictions(
 
 /** 退出播放后延迟清扫：留出「手滑误退、几秒内重进」的窗口。 */
 const val MEDIA_CACHE_SWEEP_DELAY_MS = 8_000L
+
+/**
+ * 退出即清时该目录是否可以删：不存在、或已真实下载（完成标记目录非空）都不删。
+ * 与 [planMediaCacheEvictions] 的 keep 语义一致，否则退出朗读会删掉已下载音频。
+ */
+fun shouldSweepStreamDir(bookDir: File, cacheDirName: String, completeDirName: String): Boolean {
+    if (!File(bookDir, cacheDirName).isDirectory) return false
+    return File(bookDir, completeDirName).listFiles()?.isNotEmpty() != true
+}
 
 /** 视频、音频各 200MB 全局上限。 */
 const val MEDIA_STREAM_CACHE_BUDGET_BYTES = 200L * 1024 * 1024

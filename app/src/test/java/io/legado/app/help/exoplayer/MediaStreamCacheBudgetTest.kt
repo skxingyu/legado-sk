@@ -86,4 +86,30 @@ class MediaStreamCacheBudgetTest {
     fun rejectsNonPositiveBudget() {
         planMediaCacheEvictions(listOf(entry("/a", 1, 0)), budgetBytes = 0)
     }
+
+    /**
+     * 退出即清不得删掉真实下载：有完成标记就跳过（否则退出朗读把已下载音频删了）。
+     */
+    @Test
+    fun sweepSkipsDownloadedDirs() {
+        val root = kotlin.io.path.createTempDirectory("sweep").toFile()
+        try {
+            val bookDir = java.io.File(root, "book").apply { mkdirs() }
+            java.io.File(bookDir, "audio_media").mkdirs()
+            assertTrue(shouldSweepStreamDir(bookDir, "audio_media", "audio_media_complete"))
+
+            java.io.File(bookDir, "audio_media_complete").apply { mkdirs() }
+                .resolve("url1").writeText("done")
+            assertTrue(
+                "有完成标记的目录不得被退出即清删除",
+                !shouldSweepStreamDir(bookDir, "audio_media", "audio_media_complete")
+            )
+            assertTrue(
+                "没有对应目录时无需清扫",
+                !shouldSweepStreamDir(bookDir, "video_media", "video_media_complete")
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }
