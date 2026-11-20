@@ -1306,6 +1306,12 @@ class HttpReadAloudService : BaseReadAloudService(),
                 exoPlayer.clearMediaItems()
                 scriptQueue.clear()
                 if (!updateNextPos()) return
+                // 队列已清空：必须重新取音源入队，否则播放态下永久静默（只在等 onError 不会来）。
+                if (AppConfig.streamReadAloudAudio) {
+                    downloadAndPlayAudiosStream()
+                } else {
+                    downloadAndPlayAudios()
+                }
             }
         }
     }

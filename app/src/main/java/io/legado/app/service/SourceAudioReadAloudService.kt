@@ -237,6 +237,10 @@ class SourceAudioReadAloudService : BaseReadAloudService(), Player.Listener {
     }
 
     override fun pauseReadAloud(abandonFocus: Boolean) {
+        // 与 playStop() 同样的失效语义：解析在途时必须让旧回调失效，否则解析完成
+        // 后仍会 playWhenReady=true —— 表现为「暂停后又自己出声」。
+        playbackGeneration++
+        resolveJob?.cancel()
         if (player.duration > 0) {
             persistProgress(player.currentPosition.toInt())
         }

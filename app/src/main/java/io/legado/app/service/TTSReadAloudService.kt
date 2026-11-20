@@ -139,12 +139,13 @@ class TTSReadAloudService : BaseReadAloudService() {
     // ---- TTS-Wav 模式：synthesizeToFile 合成本地 wav 后由应用自行播放 ----
     // 音频时长精确可知，句内进度按真实音频位置轮询发布（与 HTTP 引擎同款），
     // 翻页仍由 UI 侧跟随规则判定；播放当前句时后台预合成下一句保证无缝衔接。
-    private val wavPlayer: ExoPlayer by lazy {
+    private val wavPlayerDelegate = lazy {
         ExoPlayer.Builder(this)
             .setRenderersFactory(VolumeGainRenderersFactory(this))
             .build()
             .apply { addListener(wavPlayerListener) }
     }
+    private val wavPlayer: ExoPlayer by wavPlayerDelegate
     private val wavDir: File by lazy {
         File(cacheDir, "ttsWav").apply { mkdirs() }
     }
@@ -223,7 +224,10 @@ class TTSReadAloudService : BaseReadAloudService() {
         super.onDestroy()
         cancelRealtimeDryWatchdog()
         clearTTS(forgetVoice = true)
-        runCatching { wavPlayer.release() }
+        // 非 wav 模式从未创建过播放器：不释放也必须判一下，否则会白发一个 ExoPlayer 实例
+        if (wavPlayerDelegate.isInitialized()) {
+            runCatching { wavPlayer.release() }
+        }
     }
 
     @Synchronized
@@ -380,7 +384,7 @@ class TTSReadAloudService : BaseReadAloudService() {
         cancelRealtimeDryWatchdog()
         wavPosJob?.cancel()
         wavPosJob = null
-        if (wavPlayer.isCommandAvailable(androidx.media3.common.Player.COMMAND_STOP)) {
+        if (wavPlayerDelegate.isInitialized()) {
             runCatching {
                 wavPlayer.stop()
                 wavPlayer.clearMediaItems()
@@ -533,7 +537,9 @@ class TTSReadAloudService : BaseReadAloudService() {
         val watchdog = Runnable { onRealtimeSynthesisTimeout(index) }
         // 取一次，保证「实际截止时间」与「日志里的秒数」一定一致。
         val timeoutSeconds = AppConfig.ttsRealtimeSegmentTimeoutSeconds
-        realtimePending[index] = RealtimeSynthesis(index, tempFile, key, watchdog, timeoutSeconds)
+        synchronized(realtimePending) {
+            realtimePending[index] = RealtimeSynthesis(index, tempFile, key, watchdog, timeoutSeconds)
+        }
         val result = tts.runCatching {
             synthesizeToFile(text, Bundle(), tempFile, utteranceId(index))
         }.getOrElse {
@@ -542,7 +548,7 @@ class TTSReadAloudService : BaseReadAloudService() {
         }
         if (result == TextToSpeech.ERROR) {
             predictHandler.removeCallbacks(watchdog)
-            realtimePending.remove(index)
+            synchronized(realtimePending) { realtimePending.remove(index) }
             tempFile.delete()
             if (index == nowSpeak && isRun && !pause) {
                 handleSpeakError("tts realtime synthesize error", retryWithReinit = true)
@@ -553,7 +559,8 @@ class TTSReadAloudService : BaseReadAloudService() {
                 timeoutSeconds * 1000L,
             )
             TtsCacheLog.debug(
-                "实时缓存合成派发 单元:$index 超时:${timeoutSeconds}s 在途:${realtimePending.size}"
+                "实时缓存合成派发 单元:$index 超时:${timeoutSeconds}s 在途:" +
+                    synchronized(realtimePending) { realtimePending.size }
             )
         }
     }
@@ -652,6 +659,8 @@ class TTSReadAloudService : BaseReadAloudService() {
             return
         }
         val file = File(wavDir, "utt_${speakGeneration}_$index.wav")
+        // 上一句的预合成产物不会再被播放（onDone 只认最新 index），直接删，避免只增不减
+        wavPendingSynthesisFile?.takeIf { it != file }?.delete()
         wavPendingSynthesisIndex = index
         wavPendingSynthesisFile = file
         AppLog.putDebug("[朗读] WAV合成请求 单元:$index 长:${text.length}")
