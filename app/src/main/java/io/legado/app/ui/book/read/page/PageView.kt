@@ -116,6 +116,10 @@ class PageView(context: Context) : FrameLayout(context) {
     val footerMeasurable: Boolean
         get() = binding.llFooter.height > 0
 
+    /** 页脚是否显示：GONE 时 [footerBounds] 无意义且永远不会量出高度。 */
+    val footerVisible: Boolean
+        get() = !binding.llFooter.isGone
+
     private val isClassicEpub: Boolean
         get() = ReadBook.book?.isEpub == true &&
             AppConfig.epubParseMode == AppConfig.EPUB_PARSE_MODE_CLASSIC

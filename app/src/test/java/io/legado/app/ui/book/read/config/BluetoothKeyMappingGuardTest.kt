@@ -50,7 +50,7 @@ class BluetoothKeyMappingGuardTest {
     @Test
     fun `reader routes media and volume keys through one entry each`() {
         val activity = source("src/main/java/io/legado/app/ui/book/read/ReadBookActivity.kt")
-        assertTrue(activity.contains("if (handleBluetoothMediaKey(keyCode))"))
+        assertTrue(activity.contains("if (handleBluetoothMediaKey(keyCode, longPress))"))
         assertTrue(activity.contains("KeyEvent.KEYCODE_VOLUME_UP -> if (handleVolumeKey(KeyEvent.KEYCODE_VOLUME_UP, longPress))"))
         assertTrue(activity.contains("if (isVolumeKeyConsumed(keyCode))"))
         val volumeKey = activity.substringAfter("private fun handleVolumeKey(")
@@ -58,6 +58,11 @@ class BluetoothKeyMappingGuardTest {
         // 翻页动作必须走 handleKeyPage，否则丢掉长按抑制与 600ms 防抖
         assertTrue(volumeKey.contains("ACTION_PREVIOUS_PAGE -> handleKeyPage(PageDirection.PREV, longPress)"))
         assertTrue(volumeKey.contains("ACTION_NEXT_PAGE -> handleKeyPage(PageDirection.NEXT, longPress)"))
+        // 媒体键同一个坑：长按会连发 onKeyDown，必须共用 handleKeyPage
+        val mediaKey = activity.substringAfter("fun handleBluetoothMediaKey(")
+            .substringBefore("fun handleVolumeKey(")
+        assertTrue(mediaKey.contains("ACTION_PREVIOUS_PAGE -> handleKeyPage(PageDirection.PREV, longPress)"))
+        assertTrue(mediaKey.contains("ACTION_NEXT_PAGE -> handleKeyPage(PageDirection.NEXT, longPress)"))
         // 熄屏时蓝牙键唤不回前台，实例引用只能在真 onDestroy 清
         assertTrue(activity.contains("fun readerInstance(): ReadBookActivity? = readerInstanceRef?.get()"))
         val onStop = activity.substringAfter("override fun onStop()").substringBefore("override fun onDestroy()")

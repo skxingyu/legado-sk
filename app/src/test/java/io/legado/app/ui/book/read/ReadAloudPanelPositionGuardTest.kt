@@ -125,6 +125,25 @@ class ReadAloudPanelPositionGuardTest {
     }
 
     /**
+     * 页脚隐藏（页脚=隐藏 / 经典 EPUB）时 llFooter 永远不会量出高度，
+     * 定位判据不能因此永久返回 null：必须贴内容区底部，否则朗读面板永不显示。
+     */
+    @Test
+    fun hiddenFooterStillPositionsPanel() {
+        val helper = activitySource()
+            .substringAfter("private fun tryReadAloudPanelBottomMargin(")
+            .substringBefore("private fun positionAndRevealReadAloudPanel(")
+        assertTrue(
+            "页脚 GONE 时必须直接用 paddingBottom，不能等 footerMeasurable",
+            helper.contains("if (!readView.footerVisible) return readView.paddingBottom")
+        )
+        assertTrue(
+            "必须先判 footerVisible 再判 footerMeasurable，否则 GONE 分支永远到不了",
+            helper.indexOf("footerVisible") < helper.indexOf("footerMeasurable")
+        )
+    }
+
+    /**
      * 定位就绪才显示：两个面板都必须走 `positionAndRevealReadAloudPanel`，
      * 且该入口在未就绪时返回 null 的 margin 上**保持隐藏并重试**，绝不能先 `visible()`。
      */

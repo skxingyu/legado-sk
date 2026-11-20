@@ -1051,10 +1051,10 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (menuLayoutIsVisible) {
             return super.onKeyDown(keyCode, event)
         }
-        if (handleBluetoothMediaKey(keyCode)) {
+        val longPress = event.repeatCount > 0
+        if (handleBluetoothMediaKey(keyCode, longPress)) {
             return true
         }
-        val longPress = event.repeatCount > 0
         when {
             isPrevKey(keyCode) -> {
                 handleKeyPage(PageDirection.PREV, longPress)
@@ -1700,7 +1700,7 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 蓝牙/耳机媒体键映射（媒体会话与广播都过这里）。只处理媒体键，
      * 音量键走 [handleVolumeKey]。
      */
-    fun handleBluetoothMediaKey(keyCode: Int): Boolean {
+    fun handleBluetoothMediaKey(keyCode: Int, longPress: Boolean = false): Boolean {
         val key = BluetoothKeyMapping.keyForKeyCode(keyCode) ?: return false
         if (!key.isMediaKey) {
             return false
@@ -1709,9 +1709,18 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (action == BluetoothKeyMapping.ACTION_NONE) {
             return key.consumeWhenNone
         }
-        // 阅读页在前台时，映射到的动作一律为「已消费」：dispatch 返回 false（如整页书签
-        // 本页已存在）若直接下传，广播侧会接着走 else 分支把朗读开关一遍
-        BluetoothKeyMapping.dispatch(action, this, bluetoothUiHandler)
+        // 翻页必须与音量键同路径（handleKeyPage）：直接 dispatch 会把长按当成连点，
+        // 按住一下连翻十几页，且丢掉 600ms 防抖。
+        when (action) {
+            BluetoothKeyMapping.ACTION_PREVIOUS_PAGE -> handleKeyPage(PageDirection.PREV, longPress)
+            BluetoothKeyMapping.ACTION_NEXT_PAGE -> handleKeyPage(PageDirection.NEXT, longPress)
+            else -> {
+                if (longPress) return true
+                // 阅读页在前台时，映射到的动作一律为「已消费」：dispatch 返回 false（如整页书签
+                // 本页已存在）若直接下传，广播侧会接着走 else 分支把朗读开关一遍
+                BluetoothKeyMapping.dispatch(action, this, bluetoothUiHandler)
+            }
+        }
         return true
     }
 
@@ -2187,6 +2196,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (panelHeight <= 0) return null
         val readView = binding.readView
         if (!readView.isLaidOut || readView.height <= 0) return null
+        // 页脚隐藏时（页脚=隐藏 / 经典 EPUB）它永远不会参与布局：
+        // 等 footerMeasurable 就是永远等不到，面板永不显示。此时贴内容区底部。
+        if (!readView.footerVisible) return readView.paddingBottom
         if (!readView.footerMeasurable) return null
         val footerBounds = readView.footerBounds
         val panelBottom = if (AppConfig.readAloudPanelOnPageFooter) {

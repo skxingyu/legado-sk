@@ -81,6 +81,9 @@ class ReadView(context: Context, attrs: AttributeSet) :
      * 待页面布局完成后（upContent/fillPage 触发重新测量）再定位显示。
      */
     val footerMeasurable: Boolean get() = curPage.footerMeasurable
+
+    /** 页脚是否显示：GONE 时定位不能等它测量（见 ReadBookActivity 面板定位）。 */
+    val footerVisible: Boolean get() = curPage.footerVisible
     val defaultAnimationSpeed: Int
         get() = AppConfig.pageAnimationSpeed
     private var pressDown = false
