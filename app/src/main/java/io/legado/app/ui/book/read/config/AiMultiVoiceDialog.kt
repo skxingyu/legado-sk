@@ -208,7 +208,9 @@ class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice),
             multiRoleEngineId = AppConfig.multiRoleTtsEngineId,
             narratorEngineId = AppConfig.defaultNarratorTtsEngineId,
             narratorVoiceId = AppConfig.defaultNarratorTtsVoiceId,
+            dialogueMaleEngineId = AppConfig.dialogueMaleTtsEngineId,
             dialogueMaleVoiceId = AppConfig.defaultDialogueMaleTtsVoiceId,
+            dialogueFemaleEngineId = AppConfig.dialogueFemaleTtsEngineId,
             dialogueFemaleVoiceId = AppConfig.defaultDialogueFemaleTtsVoiceId,
             engineResolver = TtsEngineStore::engineOrVoiceDirectory
         )
@@ -235,25 +237,23 @@ class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice),
         pickEngineThenVoice(
             allowClear = true,
             onPicked = { engineId, voiceId ->
-                if (engineId == TtsEngineStore.VOICE_DIRECTORY_ID) {
-                    // 内置目录：沿用旧偏好键，路由层自动归属内置语音包引擎
-                    requireContext().putPrefString(kind.legacyKey, voiceId)
-                } else {
-                    // 脚本引擎：写 NG 键（引擎, 音色），旧键清空避免双源混淆
-                    requireContext().putPrefString(kind.legacyKey, "")
-                    when (kind) {
-                        SpeakerPoolKind.NARRATOR -> {
-                            AppConfig.defaultNarratorTtsEngineId = engineId
-                            AppConfig.defaultNarratorTtsVoiceId = voiceId
-                        }
-                        SpeakerPoolKind.DIALOGUE_MALE -> {
-                            AppConfig.multiRoleTtsEngineId = engineId
-                            AppConfig.defaultDialogueMaleTtsVoiceId = voiceId
-                        }
-                        SpeakerPoolKind.DIALOGUE_FEMALE -> {
-                            AppConfig.multiRoleTtsEngineId = engineId
-                            AppConfig.defaultDialogueFemaleTtsVoiceId = voiceId
-                        }
+                // 引擎与音色必须成对写进本池：只写旧键会被残留的池引擎遮蔽，选音色看着没反应
+                requireContext().putPrefString(
+                    kind.legacyKey,
+                    if (engineId == TtsEngineStore.VOICE_DIRECTORY_ID) voiceId else ""
+                )
+                when (kind) {
+                    SpeakerPoolKind.NARRATOR -> {
+                        AppConfig.defaultNarratorTtsEngineId = engineId
+                        AppConfig.defaultNarratorTtsVoiceId = voiceId
+                    }
+                    SpeakerPoolKind.DIALOGUE_MALE -> {
+                        AppConfig.dialogueMaleTtsEngineId = engineId
+                        AppConfig.defaultDialogueMaleTtsVoiceId = voiceId
+                    }
+                    SpeakerPoolKind.DIALOGUE_FEMALE -> {
+                        AppConfig.dialogueFemaleTtsEngineId = engineId
+                        AppConfig.defaultDialogueFemaleTtsVoiceId = voiceId
                     }
                 }
                 refreshSpeakerValues()
@@ -265,10 +265,14 @@ class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice),
                         AppConfig.defaultNarratorTtsEngineId = null
                         AppConfig.defaultNarratorTtsVoiceId = null
                     }
-                    SpeakerPoolKind.DIALOGUE_MALE ->
+                    SpeakerPoolKind.DIALOGUE_MALE -> {
+                        AppConfig.dialogueMaleTtsEngineId = null
                         AppConfig.defaultDialogueMaleTtsVoiceId = null
-                    SpeakerPoolKind.DIALOGUE_FEMALE ->
+                    }
+                    SpeakerPoolKind.DIALOGUE_FEMALE -> {
+                        AppConfig.dialogueFemaleTtsEngineId = null
                         AppConfig.defaultDialogueFemaleTtsVoiceId = null
+                    }
                 }
                 refreshSpeakerValues()
             }

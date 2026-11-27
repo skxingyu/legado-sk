@@ -647,10 +647,15 @@ object TtsEngineStore {
         val updated = engine(engineId)
         val affectsCurrentScriptSelection =
             ReadAloud.ttsEngine == scriptEngineSelection(engineId)
+        val globalPoolEngineIds = listOf(
+            AppConfig.multiRoleTtsEngineId,
+            AppConfig.dialogueMaleTtsEngineId,
+            AppConfig.dialogueFemaleTtsEngineId
+        )
         when {
             updated?.type == TtsEngineType.SCRIPT && (
                 affectsCurrentScriptSelection ||
-                    AiMultiVoiceConfig.enabled && AppConfig.multiRoleTtsEngineId == engineId
+                    AiMultiVoiceConfig.enabled && engineId in globalPoolEngineIds
                 ) -> {
                 ReadAloud.refreshTtsRoute(appCtx)
             }

@@ -1430,6 +1430,18 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefString(PreferKey.defaultDialogueFemaleTtsVoiceId, value)
         }
 
+    var dialogueMaleTtsEngineId: String?
+        get() = appCtx.getPrefString(PreferKey.dialogueMaleTtsEngineId)
+        set(value) {
+            appCtx.putPrefString(PreferKey.dialogueMaleTtsEngineId, value)
+        }
+
+    var dialogueFemaleTtsEngineId: String?
+        get() = appCtx.getPrefString(PreferKey.dialogueFemaleTtsEngineId)
+        set(value) {
+            appCtx.putPrefString(PreferKey.dialogueFemaleTtsEngineId, value)
+        }
+
     var webPort: Int
         get() = appCtx.getPrefInt(PreferKey.webPort, 1122)
         set(value) {

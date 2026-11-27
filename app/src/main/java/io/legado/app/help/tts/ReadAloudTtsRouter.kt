@@ -213,7 +213,9 @@ class ReadAloudTtsRouter private constructor(
                 multiRoleEngineId = AppConfig.multiRoleTtsEngineId,
                 narratorEngineId = AppConfig.defaultNarratorTtsEngineId,
                 narratorVoiceId = AppConfig.defaultNarratorTtsVoiceId,
+                dialogueMaleEngineId = AppConfig.dialogueMaleTtsEngineId,
                 dialogueMaleVoiceId = AppConfig.defaultDialogueMaleTtsVoiceId,
+                dialogueFemaleEngineId = AppConfig.dialogueFemaleTtsEngineId,
                 dialogueFemaleVoiceId = AppConfig.defaultDialogueFemaleTtsVoiceId,
                 engineResolver = TtsEngineStore::engineOrVoiceDirectory
             ).narrator?.engine
@@ -250,7 +252,9 @@ class ReadAloudTtsRouter private constructor(
                 multiRoleEngineId = multiRoleEngineId,
                 narratorEngineId = AppConfig.defaultNarratorTtsEngineId,
                 narratorVoiceId = AppConfig.defaultNarratorTtsVoiceId,
+                dialogueMaleEngineId = AppConfig.dialogueMaleTtsEngineId,
                 dialogueMaleVoiceId = AppConfig.defaultDialogueMaleTtsVoiceId,
+                dialogueFemaleEngineId = AppConfig.dialogueFemaleTtsEngineId,
                 dialogueFemaleVoiceId = AppConfig.defaultDialogueFemaleTtsVoiceId,
                 engineResolver = engineResolver
             )
@@ -335,7 +339,9 @@ class ReadAloudTtsRouter private constructor(
             multiRoleEngineId: String?,
             narratorEngineId: String?,
             narratorVoiceId: String?,
+            dialogueMaleEngineId: String?,
             dialogueMaleVoiceId: String?,
+            dialogueFemaleEngineId: String?,
             dialogueFemaleVoiceId: String?,
             engineResolver: (String?) -> TtsEngineSetting?
         ): GlobalBindings {
@@ -349,21 +355,43 @@ class ReadAloudTtsRouter private constructor(
             )
             val hasLegacyDialogue = AiMultiVoiceConfig.dialogueMaleSpeakerId.isNotBlank() ||
                 AiMultiVoiceConfig.dialogueFemaleSpeakerId.isNotBlank()
-            val dialogueEngine = engineResolver(multiRoleEngineId)
-                ?.takeIf { it.enabled && it.type == TtsEngineType.SCRIPT }
-                ?: facadeEngine?.takeIf { hasLegacyDialogue }
+            val legacyDialogueEngine = facadeEngine?.takeIf { hasLegacyDialogue }
+            val maleEngine = resolvePoolEngine(
+                poolEngineId = dialogueMaleEngineId,
+                multiRoleEngineId = multiRoleEngineId,
+                facadeEngine = legacyDialogueEngine,
+                engineResolver = engineResolver
+            )
+            val femaleEngine = resolvePoolEngine(
+                poolEngineId = dialogueFemaleEngineId,
+                multiRoleEngineId = multiRoleEngineId,
+                facadeEngine = legacyDialogueEngine,
+                engineResolver = engineResolver
+            )
             return GlobalBindings(
                 narrator = narratorBinding,
-                dialogueMale = dialogueEngine?.toGlobalRouteBinding(
+                dialogueMale = maleEngine?.toGlobalRouteBinding(
                     dialogueMaleVoiceId?.takeIf { it.isNotBlank() }
                         ?: AiMultiVoiceConfig.dialogueMaleSpeakerId.takeIf { it.isNotBlank() }
                 ),
-                dialogueFemale = dialogueEngine?.toGlobalRouteBinding(
+                dialogueFemale = femaleEngine?.toGlobalRouteBinding(
                     dialogueFemaleVoiceId?.takeIf { it.isNotBlank() }
                         ?: AiMultiVoiceConfig.dialogueFemaleSpeakerId.takeIf { it.isNotBlank() }
                 ),
-                dialogueDefault = dialogueEngine?.toDialogueDefaultRouteBinding()
+                dialogueDefault = (maleEngine ?: femaleEngine)?.toDialogueDefaultRouteBinding()
             )
+        }
+
+        /** 池自己的引擎优先，其次旧的共享对白引擎，最后是内置目录兜底。 */
+        internal fun resolvePoolEngine(
+            poolEngineId: String?,
+            multiRoleEngineId: String?,
+            facadeEngine: TtsEngineSetting?,
+            engineResolver: (String?) -> TtsEngineSetting?
+        ): TtsEngineSetting? {
+            return engineResolver(poolEngineId?.takeIf { it.isNotBlank() } ?: multiRoleEngineId)
+                ?.takeIf { it.enabled && it.type == TtsEngineType.SCRIPT }
+                ?: facadeEngine
         }
 
         private fun resolveGlobalBinding(

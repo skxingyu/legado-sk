@@ -73,6 +73,9 @@ object PreferKey {
     const val defaultNarratorTtsVoiceId = "defaultNarratorTtsVoiceId"
     const val defaultDialogueMaleTtsVoiceId = "defaultDialogueMaleTtsVoiceId"
     const val defaultDialogueFemaleTtsVoiceId = "defaultDialogueFemaleTtsVoiceId"
+    // 对白兜底池各自记引擎（旧多角色单引擎多池共用，导致只写旧键时选音色被遮蔽）
+    const val dialogueMaleTtsEngineId = "dialogueMaleTtsEngineId"
+    const val dialogueFemaleTtsEngineId = "dialogueFemaleTtsEngineId"
     const val bdSelectedSpeaker = "bdSelectedSpeaker"
     const val bdNarrationVoices = "bdNarrationVoices"
     const val bdDialogueVoices = "bdDialogueVoices"
