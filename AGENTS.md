@@ -397,11 +397,20 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10130` 递增**。
+> **下一次交付 versionCode 从 `10140` 递增**。
 
 ---
 
-- ✅ **10129（`3.26.112013c`）—— 当前交付，未发布**（全仓库审计后的 20 项修复）：
+- ✅ **10139（`3.26.113424c`）—— 当前交付，未发布**（移植上游 legadoC 的 PR #20/#21/#22）：
+  - 分支 **main**。**DB 117→118→119**（`highlight_rules.styleColorsNight`、新表 `readRecordDetail`；`app/schemas/…/118.json`、`119.json` 已入库）。提交 `0c130832`（高亮日夜双色，118）→ `5ff59a52`（书架阅读进度）→ `c9119f1e`（朗读位置观察者 A1/A2）→ `32554ce9`（阅读记录按书×日，119）→ `7d905374`（缓存维护）→ `9d314296`（听书 BGM）→ `2a5d42ad`（位置发布去重）→ `e9facd90`（豆包引擎+说话人标签）→ `cbd673a7`（音色选择共用弹窗）。
+  - **来源与材料**：上游 `CCSSNE/legadoC` PR #20（flyleo-dev，merge `3b60fe10`）、#21（fengs2021，merge `a75117c4`）、#22（`6f5bf884`）。逐项审计、文本冲突实测与移植方案在 `test-records/port-upstream-prs/`（`PR20.md`/`PR21.md`/`PR22.md`/`移植方案-上游三PR.md`/`patches/*.patch`，gitignored）。
+  - **与上游的有意差异（勿合回）**：①上游 `4f25d9b3`/`814ceb58` 删掉了 BGM 接线与设置项，本版按 `e4d19491` **恢复**并补齐 `PreferKey.bgmPickTracks`；②`62dc7234` 原改「书行点击」，本仓书行已绑进书，改为挂**日摘要行**；③缓存维护的合法集走 `BookHelp.getChapterCacheFileNames` 唯一入口，不按文件名硬拼；④`readAloudRoleMark`（本仓无豆包时的死开关）未引入。
+  - **单测**：**388 项 / 10 失败 / 1 跳过**（`CacheTaskStoreTest`×9 + `ReadBookConfigTest.sanitize_clampsUnsafeLineSpacing`，与 10129 同基线）。新增 `HighlightStyleColorsTest`、`BookshelfProgressTest`、`ReadRecordDetailAccumulateTest`、`CacheMaintenanceRulesTest`、`BgmRepeatModeTest`。
+  - **模拟器回归（`emulator-5554`，10129→10139 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`）**：高亮日夜双色（页内切主题也不残留旧色）；书架进度在标签/紧凑/文件夹三种视图均正确、开关即时生效；朗读跟随不再重复发布同位置；阅读记录点日摘要弹「按书明细」、书行点按仍进书；缓存维护孤立文件端到端删除（注入探针→扫描命中→删除，同级 `tts_cache/` 保留）；BGM 播放期间音频焦点仍在朗读服务；朗读引擎列表出现「豆包语音（内置）」且短样本试听能起 AudioTrack。`logcat -b crash` 本应用 0 条。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `ffd268edcbeaff6cbb31d190132dc2ce`）+ `legado_sk_3.26.113424c_10139_arm64-v8a.apk`（36,277,821 B）+ `…_（共存版）.apk`（36,277,700 B，md5 `d22b774aae80e9479cdf9b584b274d3a`）。aapt 确认 `io.legado.app.c`/`io.legado.app.sk2` + 10139 + 中文名「阅读SK」，apksigner 两者均 0。`release/` 只留本版（10129 的两包已删，从未发布）。
+  - ⚠️ **未发布、未推送**（作者要求 key=hold）。⚠️ **豆包引擎是逆向端点 + 硬编码 key**（`DoubaoTtsClient` 的 `WS_URL`/`APP_KEY`，`app/src/app/…/plugin/doubao/`）：实测整段长文本返回 `TTSInvalidText`，AI 选角依赖的模型免费额度已耗尽，**音频输出与选角均未验证**。⚠️ **真机回归未做**（作者自己做）。
+
+- ✅ **10129（`3.26.112013c`）—— 历史交付，未发布**（全仓库审计后的 20 项修复）：
   - 分支 **main**。**无 DB 迁移**（版本仍 117）。提交 `d2501b7b`（安全路径）、`7389ee87`（媒体缓存）、`fd33eaff`（朗读服务）、`bf063b77`（阅读界面）、`9b3e36eb`（数据/UI）。
   - **来源**：本版先做只读审计（27 项：5 P1 / 7 P2 / 15 P3，报告 `test-records/audit-20261120/`，方案 `FIX-PLAN.md`），作者选定范围后修 **20 项**：跳过 P1-2（Web 服务鉴权，见下「已知遗留」）、P2-07（备份 KDF）、P3-02/06/09/11/15（复核后证伪或缺收益）。
   - **P1 修复**：①`SafeDirName.requireSafeChildDirName` 统一校验主题/封面集 `dirName`，`ThemePackageManager.importZipInternal`、`CoverCollectionManager` 导入前拒绝穿越（否则 `FileUtils.delete(deleteRootDir = true)` 可删包外目录）；`BookController.addLocalBook` 拒路径分隔符、`getCover` 只认 cache/files 内路径。②每书 `SimpleCache` 改 `NoOpCacheEvictor`（下载与播放共用目录，LRU 会把已下载内容逐出）。③`MediaStreamCacheJanitor.sweepFolder` 删流缓存前走 `shouldSweepStreamDir`，**命中完成标记的目录保留**（原先绕过标记，退出朗读 8s 后连带删掉已下载音频）。④`SourceAudioReadAloudService.pauseReadAloud` 递增 `playbackGeneration` 并取消 `resolveJob`。⑤`ReadBookActivity.tryReadAloudPanelBottomMargin` 在页脚 GONE 时按 `paddingBottom` 定位（新增 `PageView.footerVisible`），页脚隐藏时朗读面板不再永不出现。
@@ -426,17 +435,6 @@ uiautomator2 / ADB
   - **`release/` 只留 10128**：10127 的两个包已删（从未发布，需回溯只能重编）。
   - ⚠️ **未做真机回归**：本次未要求装真机；通知栏卡片在真机（HyperOS/联想）上的传输路径需作者最终确认。若真机仍复现，先看 logcat 是 `reason:MediaSessionRecord:pause`（本修复覆盖）还是 `MediaButtonReceiver Receive mediaButton event`（说明该 ROM 的通知按钮发原始键码，需另行处理）。
 
-- ✅ **10127（`3.26.111613c`）—— 历史交付，未发布**（书架标签行记住上次选中的分组）：
-  - 分支 **main**。**无 DB 迁移**（版本仍 117）。提交 `d783babd`。
-  - **问题**：在「番茄」标签下退出阅读、重进书架仍停在「番茄」（同会话复现不了），但**冷启动**（force-stop 后重开）会跳回「全部」。`AppConfig.saveTabPosition` 只持久化主分类下标；`BookshelfFragment1.selectedSecondaryGroupId` 纯内存。`selectSavedGroup()` → `switchToPrimaryGroup()` 无条件 `selectSecondaryGroup(defaultSecondaryGroupId())`，无 `defaultShow` 分组时落到 `BookGroup.IdAll`（全部）。
-  - **修法**：`PreferKey.bookshelfSecondaryGroupId` + `AppConfig.bookshelfSecondaryGroupId: Long`（默认 `0L` = 从未保存，系统分组为负、自建分组从 1 起，0 不可能合法）；`selectedSecondaryGroupId` 改自定义 setter 统一落盘；`switchToPrimaryGroup(index, restoreSecondaryId: Long? = null)`，只在冷启动/分组列表变化（`selectSavedGroup`）传原始 pref 值，主动点主分类仍走默认，保住「默认显示」优先级。
-  - ⚠️ **必踩坑（审查发现，勿改回）**：可见性判定必须放在 `renderSecondaryGroups()` **之后**——它内部 `rebuildSecondaryGroupIds()` 才按新主分类重建 `secondaryGroupIds`；提前判定会用上一个主分类的列表，`selectSecondaryGroup` 对其不在列表的 id 直接 `return`，于是静默失效并顺手把兜底值写回 pref（等于永不恢复）。
-  - **单测**：`app/src/test/java/io/legado/app/ui/main/bookshelf/SecondaryGroupRestoreTest.kt` 4 项（顶层纯函数 `resolveSavedSecondaryGroupId(saved, visible, fallback)`，避开 `AppConfig` 初始化依赖 `appCtx`），全通过。
-  - ⚠️ **未修（pre-existing，已登记）**：`MainActivity.kt:852-853` 侧栏把 `show` 列表下标写进 `saveTabPosition`（该值在书架被当主分类下标用），侧栏点过分组后冷启动可能落到错误主分类。
-  - **验证**：`testAppReleaseUnitTest` 365 项 / 10 项既有失败（`CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1，与 10125 同基线，无新增）。平板 `HA1KAPWG` 10126→10127（`firstInstallTime` 仍 `2026-10-30 14:00:50`）：点「番茄」→ force-stop → 冷启动仍选中「番茄」✅；随后恢复原状「全部」。模拟器 `emulator-5554`（`firstInstallTime` 仍 `2026-10-15 18:55:12`，pref 未保存过）：冷启动落「全部」，crash 0 条。未跑：分组被隐藏/删除后的回退（由纯函数单测覆盖）。
-  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `ed0a94a6158df29fd91f97052294103e`）+ `legado_sk_3.26.111613c_10127_arm64-v8a.apk`（36,220,915 B）+ `…_（共存版）.apk`（36,220,708 B）。aapt `io.legado.app.c`/`io.legado.app.sk2` + 10127，apksigner 0。
-  - **`release/` 只留 10127**：2026-11-16 作者指示清理本地包，10121–10126 已删除（全部从未发布 Release，需回溯只能重编）。
-  - **手机 `72a2b362`**：2026-11-16 13:47 覆盖安装 10127（`firstInstallTime` 仍 `2026-10-30 17:34:58`，`lastUpdateTime` 13:47:20），`crash` buffer 本应用 0 条。⚠️ 手机只装包、不翻界面验证（作者明确要求）。
 
 ### 7.1 环境快照（已逐项核对）
 
