@@ -36,6 +36,7 @@ import io.legado.app.help.tts.TtsEngineType
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.applyUiTabTypeface
+import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.widget.recycler.VerticalDivider
 import io.legado.app.utils.GSON
@@ -257,6 +258,7 @@ class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice),
                     }
                 }
                 refreshSpeakerValues()
+                ReadAloud.refreshTtsRoute(requireContext())
             },
             onClear = {
                 requireContext().putPrefString(kind.legacyKey, "")
@@ -275,6 +277,7 @@ class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice),
                     }
                 }
                 refreshSpeakerValues()
+                ReadAloud.refreshTtsRoute(requireContext())
             }
         )
     }
