@@ -203,6 +203,7 @@ class ReadRecordFragment() : BaseFragment(R.layout.activity_read_record), MainFr
                             withContext(IO) {
                                 appDb.readRecordDao.clear()
                                 appDb.readRecordDailyDao.clear()
+                                appDb.readRecordDetailDao.clear()
                                 appDb.readRecentBookDao.clear()
                                 ReadRecordWidgetStore.clearRecentSnapshots()
                             }
@@ -461,6 +462,9 @@ class ReadRecordFragment() : BaseFragment(R.layout.activity_read_record), MainFr
             itemBinding.tvDayTitle.text = item.date.format(fullDayFormatter)
             itemBinding.tvDaySubtitle.text = buildDaySubtitle(item.date)
             itemBinding.tvDayTime.text = formatDuring(item.readTime)
+            itemBinding.root.setOnClickListener {
+                showDayBookDetail(item.date)
+            }
             itemBinding.root.setOnLongClickListener {
                 alert(getString(R.string.delete), item.date.format(fullDayFormatter)) {
                     yesButton {
@@ -695,6 +699,28 @@ class ReadRecordFragment() : BaseFragment(R.layout.activity_read_record), MainFr
             shape = GradientDrawable.RECTANGLE
             cornerRadius = UiCorner.scaledDp(radiusDp)
             setColor(UiCorner.surfaceColor(fillColor))
+        }
+    }
+
+    /**
+     * 点按日摘要行看该日按书明细。书行点击仍保持「进书」，不能被明细覆盖。
+     */
+    private fun showDayBookDetail(date: LocalDate) {
+        lifecycleScope.launch {
+            val details = withContext(IO) {
+                appDb.readRecordDetailDao.getByDate(date.toString())
+            }
+            val message = if (details.isEmpty()) {
+                getString(R.string.read_record_empty_day_detail)
+            } else {
+                details.joinToString("\n") { "${it.bookName} · ${formatDuring(it.readTime)}" }
+            }
+            requireContext().alert(
+                title = getString(R.string.read_record_day_detail),
+                message = message
+            ) {
+                positiveButton(R.string.ok)
+            }
         }
     }
 

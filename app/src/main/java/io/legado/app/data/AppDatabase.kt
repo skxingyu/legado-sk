@@ -11,6 +11,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.legado.app.R
 import io.legado.app.data.dao.BookChapterDao
+import io.legado.app.data.dao.ReadRecordDetailDao
 import io.legado.app.data.dao.AiChapterPurifyRecordDao
 import io.legado.app.data.dao.BookCollectionDao
 import io.legado.app.data.dao.BookDao
@@ -75,6 +76,7 @@ import io.legado.app.data.entities.PendingReviewComment
 import io.legado.app.data.entities.ReadRecentBook
 import io.legado.app.data.entities.ReadRecord
 import io.legado.app.data.entities.ReadRecordDaily
+import io.legado.app.data.entities.ReadRecordDetail
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.entities.RssReadRecord
@@ -102,7 +104,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 118,
+    version = 119,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSource::class, BookChapter::class,
         BookCollection::class, BookCollectionItem::class, BookCollectionChild::class,
@@ -110,6 +112,7 @@ val appDb by lazy {
         ReplaceRule::class, HighlightRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
         RssSource::class, Bookmark::class, RssArticle::class, RssReadRecord::class,
         RssStar::class, TxtTocRule::class, ReadRecord::class, ReadRecordDaily::class,
+        ReadRecordDetail::class,
         HttpTTS::class, Cache::class, BookIllustration::class,
         RuleSub::class, DictRule::class, KeyboardAssist::class, Server::class,
         ReadRecentBook::class, AiChapterPurifyRecord::class, BookShortcut::class,
@@ -195,6 +198,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val txtTocRuleDao: TxtTocRuleDao
     abstract val readRecordDao: ReadRecordDao
     abstract val readRecordDailyDao: ReadRecordDailyDao
+    abstract val readRecordDetailDao: ReadRecordDetailDao
     abstract val readRecentBookDao: ReadRecentBookDao
     abstract val httpTTSDao: HttpTTSDao
     abstract val cacheDao: CacheDao

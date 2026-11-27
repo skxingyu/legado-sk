@@ -1486,6 +1486,8 @@
     <string name="read_record_stats_ready">Daily reading time is being tracked continuously</string>
     <string name="read_record_stats_waiting">Continue reading to build daily stats and heatmap</string>
     <string name="read_record_empty_recent_books">No recent book found</string>
+    <string name="read_record_day_detail">By-book detail</string>
+    <string name="read_record_empty_day_detail">No per-book detail for this day yet</string>
     <string name="read_record_empty_daily">No daily stats yet</string>
     <string name="read_record_last_open">Last open %1$s</string>
     <string name="read_record_current_chapter">Current %1$s</string>
