@@ -397,11 +397,20 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10140` 递增**。
+> **下一次交付 versionCode 从 `10142` 递增**。
 
 ---
 
-- ✅ **10139（`3.26.113424c`）—— 当前交付，未发布**（移植上游 legadoC 的 PR #20/#21/#22）：
+- ✅ **10141（`3.26.112749c`）—— 当前交付，未发布**（修「内置语音包引擎选音色不生效/豆包只有一个默认音色」）：
+  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `27bbd9f3`（池各自记引擎）、`f6609f3f`（改完立即刷新路由）。
+  - **根因**：`AiMultiVoiceDialog.pickPoolSpeaker` 选「内置语音包引擎」时**只写旧键**（`aiNarratorSpeakerId` 等），不清 NG 键；而 `ReadAloudTtsRouter.resolveGlobalBinding` 只要 `engineId` 非空就完全忽略旧键 → 平板（旁白=Next Edge TTS）选内置目录任何音色都毫无反应；豆包音色只能读旧键，于是永远停在默认音色。模拟器上那些 NG 键为空，故复现不了。
+  - **修法**：①引擎与音色**成对写入本池**（内置目录也写 `engineId`，仍保留旧键供豆包等插件读取）；②对白男/女各记自己的引擎（`PreferKey.dialogueMaleTtsEngineId`/`dialogueFemaleTtsEngineId`，空则回落旧的共享 `multiRoleTtsEngineId`），否则选内置目录会把另一池的脚本引擎顶掉；③改完 `ReadAloud.refreshTtsRoute()` 立即生效，不用重开朗读。
+  - **回归锁**：`app/src/test/java/io/legado/app/help/tts/GlobalPoolEngineResolutionTest.kt` 4 项（池引擎压过共享引擎、内置目录压过残留脚本引擎、空白回落、禁用引擎不入池）。
+  - **平板实测（`HA1KAPWG`，10139→10141，`firstInstallTime` 仍 `2026-10-30 14:00:50`）**：旁白=Next Edge TTS·云喆_繁 时选「内置语音包引擎·阳光甜妹」→ 值立即变更（旧版不变）；对白男改内置目录音色后**对白女仍保持 Next Edge TTS·云扬**；作者随后自行试选确认「可以自由选择了」。`crash` buffer 本应用 0 条。
+  - **产物**：`release/legado-sk-arm64-v8a.apk` + `legado_sk_3.26.112749c_10141.apk`（36,278,602 B）。✅**共存版本次未编**（作者要求收尾）；10139 的两个包仍留在 `release/`（从未发布 Release，删除不可恢复，等作者决定）。
+  - **未跑**：全量单测（只跑了新增 4 项）、模拟器回归、真机听感（豆包换音色后的实际发声由作者听感确认）。
+
+- ✅ **10139（`3.26.113424c`）—— 历史交付，未发布**（移植上游 legadoC 的 PR #20/#21/#22）：
   - 分支 **main**。**DB 117→118→119**（`highlight_rules.styleColorsNight`、新表 `readRecordDetail`；`app/schemas/…/118.json`、`119.json` 已入库）。提交 `0c130832`（高亮日夜双色，118）→ `5ff59a52`（书架阅读进度）→ `c9119f1e`（朗读位置观察者 A1/A2）→ `32554ce9`（阅读记录按书×日，119）→ `7d905374`（缓存维护）→ `9d314296`（听书 BGM）→ `2a5d42ad`（位置发布去重）→ `e9facd90`（豆包引擎+说话人标签）→ `cbd673a7`（音色选择共用弹窗）。
   - **来源与材料**：上游 `CCSSNE/legadoC` PR #20（flyleo-dev，merge `3b60fe10`）、#21（fengs2021，merge `a75117c4`）、#22（`6f5bf884`）。逐项审计、文本冲突实测与移植方案在 `test-records/port-upstream-prs/`（`PR20.md`/`PR21.md`/`PR22.md`/`移植方案-上游三PR.md`/`patches/*.patch`，gitignored）。
   - **与上游的有意差异（勿合回）**：①上游 `4f25d9b3`/`814ceb58` 删掉了 BGM 接线与设置项，本版按 `e4d19491` **恢复**并补齐 `PreferKey.bgmPickTracks`；②`62dc7234` 原改「书行点击」，本仓书行已绑进书，改为挂**日摘要行**；③缓存维护的合法集走 `BookHelp.getChapterCacheFileNames` 唯一入口，不按文件名硬拼；④`readAloudRoleMark`（本仓无豆包时的死开关）未引入。
