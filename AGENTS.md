@@ -407,7 +407,8 @@ uiautomator2 / ADB
   - **修法**：①引擎与音色**成对写入本池**（内置目录也写 `engineId`，仍保留旧键供豆包等插件读取）；②对白男/女各记自己的引擎（`PreferKey.dialogueMaleTtsEngineId`/`dialogueFemaleTtsEngineId`，空则回落旧的共享 `multiRoleTtsEngineId`），否则选内置目录会把另一池的脚本引擎顶掉；③改完 `ReadAloud.refreshTtsRoute()` 立即生效，不用重开朗读。
   - **回归锁**：`app/src/test/java/io/legado/app/help/tts/GlobalPoolEngineResolutionTest.kt` 4 项（池引擎压过共享引擎、内置目录压过残留脚本引擎、空白回落、禁用引擎不入池）。
   - **平板实测（`HA1KAPWG`，10139→10141，`firstInstallTime` 仍 `2026-10-30 14:00:50`）**：旁白=Next Edge TTS·云喆_繁 时选「内置语音包引擎·阳光甜妹」→ 值立即变更（旧版不变）；对白男改内置目录音色后**对白女仍保持 Next Edge TTS·云扬**；作者随后自行试选确认「可以自由选择了」。`crash` buffer 本应用 0 条。
-  - **产物**：`release/legado-sk-arm64-v8a.apk` + `legado_sk_3.26.112749c_10141.apk`（36,278,602 B）。✅**共存版本次未编**（作者要求收尾）；10139 的两个包仍留在 `release/`（从未发布 Release，删除不可恢复，等作者决定）。
+  - **产物**：`release/legado-sk-arm64-v8a.apk` + `legado_sk_3.26.112749c_10141_arm64-v8a.apk`（36,278,602 B）。✅**共存版本次未编**（作者要求收尾）；10139 的两个包仍留在 `release/`（从未发布 Release，删除不可恢复，等作者决定）。
+  - **手机 `72a2b362`（作者要求装真机待用）**：只装正式版、无 sk2；10129→10141 覆盖安装成功，`versionCode=10141`、`lastUpdateTime=2026-11-27 15:06:24`、`firstInstallTime=2026-10-30 17:34:58` **未变**，`crash` buffer 本应用 0 条。按惯例手机只装包、不翻界面验证，由作者实机使用后再决定发布或调整。
   - **未跑**：全量单测（只跑了新增 4 项）、模拟器回归、真机听感（豆包换音色后的实际发声由作者听感确认）。
 
 - ✅ **10139（`3.26.113424c`）—— 历史交付，未发布**（移植上游 legadoC 的 PR #20/#21/#22）：
