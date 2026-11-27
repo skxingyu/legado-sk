@@ -3874,8 +3874,8 @@ class ReadBookActivity : BaseReadBookActivity(),
                     )
                     return@launch
                 }
-                // 先失效当前页绘制缓存，同页推进时 upContent 的重绘才会重录红字
-                binding.readView.invalidateReadAloudHighlight()
+                // 先失效当前页绘制缓存，同页推进时 upContent 的重绘才会重录红字。
+                // 必须在跨章早退之后：跨章时显示页并未变化，失效只会白重排三页
                 if (ReadBook.curTextChapter?.chapter?.index != position.chapterIndex) {
                     AppLog.putDebug(
                         "[朗读] 位置事件忽略(跨章 显示章:${ReadBook.durChapterIndex} 朗读章:${position.chapterIndex})",
@@ -3883,6 +3883,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                     )
                     return@launch
                 }
+                binding.readView.invalidateReadAloudHighlight()
                 // SK 定制：翻页动画期间不得跟随写。
                 // PageDelegate.onAnimStop() 才真正推进页面，动画期间 curPage 仍是旧页，
                 // 跟随判定会误判为「显示页 == 朗读出发页」从而中途改 durChapterPos
@@ -3904,36 +3905,47 @@ class ReadBookActivity : BaseReadBookActivity(),
                         "[朗读] 位置事件忽略(翻页动画中) pos:${position.chapterPosition}",
                         module = LogModule.READ_ALOUD
                     )
-                    // 面板刷新是本函数的统一收尾，早退也必须执行，否则丢弃期间面板状态停更。
-                    updateReadAloudPanels()
                     return@launch
                 }
-                if (shouldFollowAloudAdvance(
-                        update.previousPosition,
-                        position,
-                        update.switchConfirmed
-                    )
-                ) {
-                    AppLog.putDebug(
-                        "[朗读] 跟随写显示 pos:${position.chapterPosition}",
-                        module = LogModule.READ_ALOUD
-                    )
-                    ReadBook.durChapterPos = position.chapterPosition
-                    // SK 定制：跟随写后立即落库（异步），避免进程被杀丢失听书进度。
-                    // 不传 pageChanged=true：那会跳过书源 SAVE_READ 回调，
-                    // 而跟随写是持续行为，不能长期跳过。
-                    ReadBook.saveRead()
-                    // SK 定制：滚动模式下 resetPageOffset=true 会清零滚动偏移，
-                    // 导致每次朗读位置事件都把用户拽回页首
-                    upContent(resetPageOffset = false)
-                } else {
-                    AppLog.putDebug(
-                        "[朗读] 不跟随 显示页与朗读出发页不同 显示pos:${ReadBook.durChapterPos} " +
-                            "朗读pos:${position.chapterPosition}",
-                        module = LogModule.READ_ALOUD
-                    )
+                // 面板刷新是所有早退分支的统一收尾，统一放 finally，分支内部不再各自调用
+                try {
+                    if (shouldFollowAloudAdvance(
+                            update.previousPosition,
+                            position,
+                            update.switchConfirmed
+                        )
+                    ) {
+                        AppLog.putDebug(
+                            "[朗读] 跟随写显示 pos:${position.chapterPosition}",
+                            module = LogModule.READ_ALOUD
+                        )
+                        ReadBook.durChapterPos = position.chapterPosition
+                        // SK 定制：跟随写后立即落库（异步），避免进程被杀丢失听书进度。
+                        // 不传 pageChanged=true：那会跳过书源 SAVE_READ 回调，
+                        // 而跟随写是持续行为，不能长期跳过。
+                        ReadBook.saveRead()
+                        // 只在朗读位置换了显示页时才重排：同页推进只需重绘（缓存上面已失效），
+                        // 否则分页模式每收到一个位置事件就要重排 cur/next/prev 三页。
+                        val aloudPage = ReadBook.curTextChapter
+                            ?.getPageIndexByCharIndex(position.chapterPosition)
+                        if (aloudPage == null || aloudPage != currentDisplayPageIndex()) {
+                            // SK 定制：滚动模式下 resetPageOffset=true 会清零滚动偏移，
+                            // 导致每次朗读位置事件都把用户拽回页首
+                            upContent(resetPageOffset = false)
+                        } else {
+                            // 不重排就不经过 ReadView.upContent 的熄屏计时重置，这里补上
+                            screenOffTimerStart()
+                        }
+                    } else {
+                        AppLog.putDebug(
+                            "[朗读] 不跟随 显示页与朗读出发页不同 显示pos:${ReadBook.durChapterPos} " +
+                                "朗读pos:${position.chapterPosition}",
+                            module = LogModule.READ_ALOUD
+                        )
+                    }
+                } finally {
+                    updateReadAloudPanels()
                 }
-                updateReadAloudPanels()
             }
         }
         observeEvent<Boolean>(PreferKey.keepLight) {
