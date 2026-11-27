@@ -539,6 +539,16 @@
     <string name="ai_creation_save_images">保存图片</string>
     <string name="ai_creation_images_empty">没有图片</string>
     <string name="ai_creation_images_saved">已按序保存 %1$d/%2$d 张图片到相册</string>
+    <string name="cache_manage_maintenance">缓存维护</string>
+    <string name="cache_manage_maintenance_entry">清理与重算</string>
+    <string name="cache_manage_maintenance_orphans">孤立章节缓存</string>
+    <string name="cache_manage_maintenance_orphans_empty">未发现孤立章节缓存</string>
+    <string name="cache_manage_maintenance_orphans_item">%1$s：%2$d 个孤立文件</string>
+    <string name="cache_manage_maintenance_orphans_deleted">已删除 %1$d 个孤立文件</string>
+    <string name="cache_manage_maintenance_recount">重算章节字数</string>
+    <string name="cache_manage_maintenance_recount_targets">%1$d 本书存在已缓存但缺字数的章节</string>
+    <string name="cache_manage_maintenance_recount_targets_empty">已缓存的章节均有字数</string>
+    <string name="cache_manage_maintenance_recount_done">重算完成，共补算 %1$d 章</string>
     <string name="cache_manage_creation">创作</string>
     <string name="cache_manage_creation_delete_confirm">删除选中的 %1$d 张生成图片？</string>
     <string name="ai_reply">AI回复</string>

@@ -206,6 +206,10 @@ interface BookDao {
     @Update
     fun updateEntities(vararg book: Book)
 
+    /** 只写字数列：@Update 全字段会覆盖阅读页并发写回的进度字段 */
+    @Query("update books set wordCount = :wordCount where bookUrl = :bookUrl")
+    fun upWordCount(bookUrl: String, wordCount: String)
+
     fun update(vararg book: Book) {
         book.forEach(Book::syncMediaType)
         updateEntities(*book)

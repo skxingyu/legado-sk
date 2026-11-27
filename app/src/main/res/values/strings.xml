@@ -540,6 +540,16 @@
     <string name="ai_creation_save_images">Save images</string>
     <string name="ai_creation_images_empty">No images</string>
     <string name="ai_creation_images_saved">Saved %1$d/%2$d images to album in order</string>
+    <string name="cache_manage_maintenance">Maintenance</string>
+    <string name="cache_manage_maintenance_entry">Clean up &amp; recount</string>
+    <string name="cache_manage_maintenance_orphans">Orphaned chapter caches</string>
+    <string name="cache_manage_maintenance_orphans_empty">No orphaned chapter caches</string>
+    <string name="cache_manage_maintenance_orphans_item">%1$s: %2$d orphaned file(s)</string>
+    <string name="cache_manage_maintenance_orphans_deleted">Deleted %1$d orphaned file(s)</string>
+    <string name="cache_manage_maintenance_recount">Recount chapter word counts</string>
+    <string name="cache_manage_maintenance_recount_targets">%1$d book(s) have cached chapters missing word counts</string>
+    <string name="cache_manage_maintenance_recount_targets_empty">All cached chapters already have word counts</string>
+    <string name="cache_manage_maintenance_recount_done">Recount done, %1$d chapter(s) recounted</string>
     <string name="cache_manage_creation">Creation</string>
     <string name="cache_manage_creation_delete_confirm">Delete %1$d generated image(s)?</string>
     <string name="ai_reply">AI Reply</string>

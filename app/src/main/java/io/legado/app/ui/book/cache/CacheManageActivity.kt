@@ -26,6 +26,7 @@ import io.legado.app.help.AppWebDav
 import io.legado.app.help.CacheManager
 import io.legado.app.help.ai.AiCreationImageFile
 import io.legado.app.help.ai.AiCreationInsertStash
+import io.legado.app.help.book.CacheMaintenance
 import io.legado.app.help.cache.CacheCoordinator
 import io.legado.app.help.cache.CacheLifecycle
 import io.legado.app.help.cache.CacheTaskStatus
@@ -44,6 +45,7 @@ import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.gone
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.stackTraceStr
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -491,6 +493,7 @@ class CacheManageActivity :
         if (details.isEmpty()) {
             layStatsDetails.addView(statsEmptyRow())
             layStatsCacheDetails.addView(statsEmptyRow())
+            layStatsCacheDetails.addView(maintenanceRow())
             return@run
         }
         val dataDetails = sortStatsDetails(details.filter { it.deleteTarget == null })
@@ -507,6 +510,122 @@ class CacheManageActivity :
         } else {
             cacheDetails.forEach { detail ->
                 layStatsCacheDetails.addView(statsDetailRow(detail))
+            }
+        }
+        layStatsCacheDetails.addView(maintenanceRow())
+    }
+
+    private fun maintenanceRow(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, 12.dp, 0, 12.dp)
+        isClickable = true
+        addView(TextView(context).apply {
+            text = getString(R.string.cache_manage_maintenance)
+            setTextColor(primaryTextColor)
+            textSize = 14f
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(TextView(context).apply {
+            text = getString(R.string.cache_manage_maintenance_entry)
+            setTextColor(secondaryTextColor())
+            textSize = 13f
+        })
+        setOnClickListener { showMaintenanceDialog() }
+    }
+
+    private fun showMaintenanceDialog() {
+        alert(getString(R.string.cache_manage_maintenance)) {
+            items(
+                listOf(
+                    getString(R.string.cache_manage_maintenance_orphans),
+                    getString(R.string.cache_manage_maintenance_recount)
+                )
+            ) { _, which ->
+                when (which) {
+                    0 -> runOrphanCleanup()
+                    else -> runWordCountRecount()
+                }
+            }
+        }
+    }
+
+    private fun runOrphanCleanup() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            binding.rotateLoading.visible()
+            val groups = runCatching { CacheMaintenance.scanOrphanedGroups() }
+                .onFailure { withContext(Dispatchers.Main) { toastOnUi(it.stackTraceStr) } }
+                .getOrDefault(emptyList())
+            withContext(Dispatchers.Main) {
+                binding.rotateLoading.gone()
+                if (groups.isEmpty()) {
+                    toastOnUi(R.string.cache_manage_maintenance_orphans_empty)
+                    return@withContext
+                }
+                val message = groups.joinToString("\n") { group ->
+                    getString(
+                        R.string.cache_manage_maintenance_orphans_item,
+                        group.bookName,
+                        group.orphanFiles.size
+                    )
+                }
+                alert(getString(R.string.cache_manage_maintenance_orphans), message) {
+                    yesButton {
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            val deleted = runCatching { CacheMaintenance.deleteOrphanedFiles(groups) }
+                                .onFailure { withContext(Dispatchers.Main) { toastOnUi(it.stackTraceStr) } }
+                                .getOrDefault(0)
+                            withContext(Dispatchers.Main) {
+                                toastOnUi(
+                                    getString(R.string.cache_manage_maintenance_orphans_deleted, deleted)
+                                )
+                                viewModel.loadStats()
+                            }
+                        }
+                    }
+                    noButton()
+                }
+            }
+        }
+    }
+
+    private fun runWordCountRecount() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            binding.rotateLoading.visible()
+            val targets = runCatching { CacheMaintenance.scanRecountTargets() }
+                .onFailure { withContext(Dispatchers.Main) { toastOnUi(it.stackTraceStr) } }
+                .getOrDefault(emptyList())
+            withContext(Dispatchers.Main) {
+                binding.rotateLoading.gone()
+                if (targets.isEmpty()) {
+                    toastOnUi(R.string.cache_manage_maintenance_recount_targets_empty)
+                    return@withContext
+                }
+                alert(
+                    getString(R.string.cache_manage_maintenance_recount),
+                    getString(R.string.cache_manage_maintenance_recount_targets, targets.size)
+                ) {
+                    yesButton {
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            binding.rotateLoading.visible()
+                            var recountedTotal = 0
+                            targets.forEach { book ->
+                                val result = CacheMaintenance.recountBook(book)
+                                recountedTotal += result.recountedChapters
+                            }
+                            withContext(Dispatchers.Main) {
+                                binding.rotateLoading.gone()
+                                toastOnUi(
+                                    getString(
+                                        R.string.cache_manage_maintenance_recount_done,
+                                        recountedTotal
+                                    )
+                                )
+                                viewModel.loadStats()
+                            }
+                        }
+                    }
+                    noButton()
+                }
             }
         }
     }
