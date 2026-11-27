@@ -23,6 +23,7 @@ import io.legado.app.help.tts.TtsScriptOption
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.theme.primaryColor
+import io.legado.app.ui.book.read.config.VoicePickerDialog
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.share
@@ -37,7 +38,27 @@ import kotlinx.coroutines.withContext
  * 脚本引擎详情页。唯一入口是经典朗读引擎选择弹窗中脚本行的长按；
  * 这里不再承担引擎选择、系统 TTS 或内置语音包的重复入口。
  */
-class TtsEngineManageActivity : BaseActivity<ActivityTtsEngineManageBinding>() {
+class TtsEngineManageActivity : BaseActivity<ActivityTtsEngineManageBinding>(),
+    VoicePickerDialog.Callback {
+
+    /** 音色选择弹窗回调时用它记住「选中的是哪个引擎的哪个音色」。 */
+    private var pickingEngineId: String? = null
+    private var pickingVoiceNames: Map<String, String> = emptyMap()
+
+    override fun onVoicePicked(voiceId: String) {
+        val engineId = pickingEngineId ?: return
+        pickingEngineId = null
+        val voiceName = pickingVoiceNames[voiceId] ?: voiceId
+        lifecycleScope.launch {
+            val selected = withContext(IO) { TtsEngineStore.selectVoice(engineId, voiceId) }
+            if (selected == null) {
+                AppLog.put("选择发音人失败: $engineId/$voiceId")
+            } else {
+                toastOnUi(voiceName)
+                refreshData()
+            }
+        }
+    }
 
     companion object {
         const val EXTRA_SCRIPT_ENGINE_ID = "scriptEngineId"
@@ -225,26 +246,14 @@ class TtsEngineManageActivity : BaseActivity<ActivityTtsEngineManageBinding>() {
                     return@launch
                 }
                 // 同名音色（如度博文有精品/臻品/大模型三档）靠音库标签区分
-                val labels = voices.map { voice ->
+                val options = voices.map { voice ->
                     val tier = voice.tags.lastOrNull().orEmpty()
-                    if (tier.isEmpty()) voice.name else "${voice.name} · $tier"
+                    val label = if (tier.isEmpty()) voice.name else "${voice.name} · $tier"
+                    VoicePickerDialog.VoiceOption(voice.id, label)
                 }
-                val checked = voices.indexOfFirst { it.id == engine.activeVoiceId }
-                alert(title = engine.name) {
-                    singleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
-                        dialog.dismiss()
-                        val voice = voices[which]
-                        lifecycleScope.launch(IO) {
-                            if (TtsEngineStore.selectVoice(engine.id, voice.id) == null) {
-                                AppLog.put("选择发音人失败: ${engine.id}/${voice.id}")
-                            } else {
-                                toastOnUi(voice.name)
-                                refreshData()
-                            }
-                        }
-                    }
-                    negativeButton(R.string.cancel)
-                }
+                pickingEngineId = engine.id
+                pickingVoiceNames = options.associate { it.id to it.label }
+                VoicePickerDialog.show(supportFragmentManager, engine.id, engine.name, options)
             }
         }
 

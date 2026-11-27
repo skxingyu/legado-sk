@@ -2787,6 +2787,10 @@
     <string name="tts_engine_v2_voice_catalog">Voices</string>
     <string name="tts_engine_pick_title">Select read-aloud engine</string>
     <string name="tts_engine_v2_pick_voice">Select voice</string>
+    <string name="tts_voice_search_hint">Search voices</string>
+    <string name="tts_voice_preview">Preview</string>
+    <string name="tts_voice_preview_unsupported">This engine does not support preview</string>
+    <string name="tts_voice_preview_text">This is a short preview to check whether this voice suits you.</string>
     <string name="tts_engine_v2_fetch_voices">Fetch voice catalog</string>
     <string name="tts_engine_v2_fetching">Fetching voice catalog…</string>
     <string name="tts_engine_v2_fetch_done">Voice catalog updated</string>

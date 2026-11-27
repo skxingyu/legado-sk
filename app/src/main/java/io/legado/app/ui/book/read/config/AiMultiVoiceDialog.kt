@@ -52,7 +52,25 @@ import kotlinx.coroutines.withContext
  * 第一页 = 设置（总开关、兜底发音人、按书开关、批量分析、分镜缓存入口）；
  * 第二页 = 本书角色管理（正式角色 / 临时角色，换音色、编辑、转正、删除）。
  */
-class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice) {
+class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice),
+    VoicePickerDialog.Callback {
+
+    /** 音色选择弹窗回调：记住选中的引擎与「选中后要做什么」。 */
+    private var pickingEngineId: String? = null
+    private var pickingOnPicked: ((voiceId: String) -> Unit)? = null
+
+    override fun onVoicePicked(voiceId: String) {
+        val engineId = pickingEngineId ?: return
+        val onPicked = pickingOnPicked
+        pickingEngineId = null
+        pickingOnPicked = null
+        onPicked?.invoke(voiceId)
+        if (onPicked == null) {
+            // 兜底不该出现，但至少让失败可见，不静默
+            toastOnUi("未取到音色回调: $engineId/$voiceId")
+        }
+    }
+
 
     companion object {
         fun show(manager: FragmentManager) {
@@ -312,14 +330,17 @@ class AiMultiVoiceDialog : BaseDialogFragment(R.layout.dialog_ai_multi_voice) {
                 toastOnUi(R.string.tts_engine_v2_fetch_empty)
                 return@launch
             }
-            val names = voices.map { it.name.ifBlank { it.id } }
-            alert(titleResource = R.string.tts_engine_v2_pick_voice) {
-                singleChoiceItems(names.toTypedArray(), -1) { dialog, which ->
-                    dialog.dismiss()
-                    onPicked(voices[which].id)
-                }
-                negativeButton(R.string.cancel)
+            val options = voices.map { voice ->
+                VoicePickerDialog.VoiceOption(voice.id, voice.name.ifBlank { voice.id })
             }
+            pickingEngineId = engine.id
+            pickingOnPicked = onPicked
+            VoicePickerDialog.show(
+                childFragmentManager,
+                engine.id,
+                getString(R.string.tts_engine_v2_pick_voice),
+                options
+            )
         }
     }
 

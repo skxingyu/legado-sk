@@ -2640,6 +2640,10 @@
     <string name="tts_engine_v2_voice_catalog">发音人</string>
     <string name="tts_engine_pick_title">选择朗读引擎</string>
     <string name="tts_engine_v2_pick_voice">选择音色</string>
+    <string name="tts_voice_search_hint">搜索音色</string>
+    <string name="tts_voice_preview">试听</string>
+    <string name="tts_voice_preview_unsupported">该引擎不支持试听</string>
+    <string name="tts_voice_preview_text">这是一段试听，用来确认这个音色是否合适。</string>
     <string name="tts_engine_v2_fetch_voices">获取发音人目录</string>
     <string name="tts_engine_v2_fetching">正在获取发音人目录…</string>
     <string name="tts_engine_v2_fetch_done">发音人目录已更新</string>
