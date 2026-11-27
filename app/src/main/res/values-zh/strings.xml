@@ -2696,4 +2696,5 @@
     <string name="md3_theme_invalid">无效的 MD3 主题包</string>
     <string name="toc_load_failed_using_cache">目录加载失败，已使用本地缓存目录</string>
     <string name="migrate_book_origin_done">书源地址变更，已自动迁移书架上该书源的关联书籍</string>
+    <string name="bookshelf_show_reading_progress">书架显示阅读进度</string>
 </resources>

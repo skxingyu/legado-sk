@@ -17,7 +17,9 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.UiCorner
 import io.legado.app.ui.main.bookshelf.BookCollectionShelfItem
 import io.legado.app.ui.book.bindBookMediaBadge
+import io.legado.app.ui.main.bookshelf.bindBookshelfProgressBar
 import io.legado.app.ui.main.bookshelf.loadCollectionCovers
+import io.legado.app.ui.main.bookshelf.upBookshelfProgressText
 import io.legado.app.utils.gone
 import io.legado.app.utils.invisible
 import io.legado.app.utils.visible
@@ -103,7 +105,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
         fun onBind(item: Book, position: Int) = binding.run {
             tvName.text = item.name
             tvAuthor.text = item.author
-            tvRead.text = item.durChapterTitle
+            upBookshelfProgressText(tvRead, item)
             tvLast.text = item.latestChapterTitle
             ivCover.load(item, false)
             root.bindBookMediaBadge(item.type)
@@ -112,6 +114,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
             ivAuthor.visible()
             ivLast.visible()
             ivRead.visible()
+            bindBookshelfProgressBar(progressBar, item)
             upRefresh(this, item)
         }
 
@@ -127,7 +130,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
                         when (it) {
                             "name" -> tvName.text = item.name
                             "author" -> tvAuthor.text = item.author
-                            "dur" -> tvRead.text = item.durChapterTitle
+                            "dur" -> upBookshelfProgressText(tvRead, item)
                             "last" -> tvLast.text = item.latestChapterTitle
                             "cover" -> ivCover.load(
                                 item,
@@ -177,7 +180,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
         fun onBind(item: Book, position: Int) = binding.run {
             tvName.text = item.name
             tvAuthor.text = item.author
-            tvRead.text = item.durChapterTitle
+            upBookshelfProgressText(tvRead, item)
             tvLast.text = item.latestChapterTitle
             ivCover.load(item, false)
             root.bindBookMediaBadge(item.type)
@@ -185,6 +188,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
             flHasNew.visible()
             ivAuthor.visible()
             ivLast.visible()
+            bindBookshelfProgressBar(progressBar, item)
             upRefresh(this, item)
         }
 
@@ -200,7 +204,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
                         when (it) {
                             "name" -> tvName.text = item.name
                             "author" -> tvAuthor.text = item.author
-                            "dur" -> tvRead.text = item.durChapterTitle
+                            "dur" -> upBookshelfProgressText(tvRead, item)
                             "last" -> tvLast.text = item.latestChapterTitle
                             "cover" -> ivCover.load(
                                 item,

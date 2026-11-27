@@ -539,6 +539,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         }
         observeEvent<String>(EventBus.BOOKSHELF_REFRESH) {
             initBooksData()
+            // 刷新只改视图的全局开关（如阅读进度）时 diff 不会重绑，需整表重绘
+            booksAdapter.notifyDataSetChanged()
         }
     }
 }

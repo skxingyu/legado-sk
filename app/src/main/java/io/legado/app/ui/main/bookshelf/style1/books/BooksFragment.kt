@@ -1244,6 +1244,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
         }
         observeEvent<String>(EventBus.BOOKSHELF_REFRESH) {
             upRecyclerData()
+            // 刷新只改视图的全局开关（如阅读进度）时 diff 不会重绑，需整表重绘
+            booksAdapter.notifyDataSetChanged()
             startLastUpdateTimeJob()
             upFastScrollerBar()
         }

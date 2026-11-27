@@ -2853,4 +2853,5 @@
     <string name="md3_theme_invalid">Invalid MD3 theme package</string>
     <string name="toc_load_failed_using_cache">TOC load failed, showing cached chapters</string>
     <string name="migrate_book_origin_done">Book source URL changed. Associated books have been migrated to the new URL.</string>
+    <string name="bookshelf_show_reading_progress">Show reading progress on bookshelf</string>
 </resources>
