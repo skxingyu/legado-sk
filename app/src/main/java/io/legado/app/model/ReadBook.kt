@@ -104,6 +104,8 @@ object ReadBook : CoroutineScope by MainScope() {
     private val readRecord = ReadRecord()
     private val chapterLoadingJobs = ConcurrentHashMap<Int, Coroutine<*>>()
     private val chapterLayoutKeys = ConcurrentHashMap<Int, String>()
+    //当前已排版的当前章所用排版键，用于重启/切主题后判断是否需要重排（chapterLayoutKeys 会被 upData 清空，不能当它用）
+    private var currentLayoutKey: String? = null
     private val prevChapterLoadingLock = Mutex()
     private val curChapterLoadingLock = Mutex()
     private val nextChapterLoadingLock = Mutex()
@@ -194,6 +196,10 @@ object ReadBook : CoroutineScope by MainScope() {
         if (curTextChapter?.isCompleted == false) {
             curTextChapter = null
         }
+        //主题切换后资源已就地重刷，但已排好的页烘焙了旧配色，键不一致要整章重排
+        if (curTextChapter != null && currentLayoutKey != currentChapterLayoutKey()) {
+            loadContent(resetPageOffset = false)
+        }
         if (nextTextChapter?.isCompleted == false) {
             nextTextChapter = null
         }
@@ -279,6 +285,7 @@ object ReadBook : CoroutineScope by MainScope() {
         prevTextChapter = null
         curTextChapter = null
         nextTextChapter = null
+        currentLayoutKey = null
         chapterLayoutKeys.clear()
     }
 
@@ -717,6 +724,8 @@ object ReadBook : CoroutineScope by MainScope() {
             append('|').append(ChapterProvider.titlePaintTextHeight)
             append('|').append(ChapterProvider.lineSpacingExtra)
             append('|').append(ChapterProvider.paragraphSpacing)
+            //高亮规则配色随日夜切换，键里必须带上，否则主题切换后复用旧排版会残留旧色
+            append("|rulesNight=").append(ChapterProvider.ruleColorsNight)
             if (book?.isEpub == true) {
                 append("|epubParse=").append(AppConfig.epubParseMode)
             }
@@ -912,6 +921,7 @@ object ReadBook : CoroutineScope by MainScope() {
                         ensureActive()
                         curTextChapter = textChapter
                         chapterLayoutKeys[chapter.index] = layoutKey
+                        currentLayoutKey = layoutKey
                     }
                     callBack?.upMenuView()
                     var available = false
@@ -1035,6 +1045,7 @@ object ReadBook : CoroutineScope by MainScope() {
                     withContext(Main) {
                         curTextChapter = textChapter
                         chapterLayoutKeys[chapter.index] = layoutKey
+                        currentLayoutKey = layoutKey
                     }
                     callBack?.upMenuView()
                     var available = false

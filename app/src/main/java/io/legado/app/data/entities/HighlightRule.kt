@@ -32,7 +32,9 @@ data class HighlightRule(
     //显示效果位掩码（BookmarkStyle）
     var style: Int = 0,
     //每个效果的独立颜色（JSON：效果位 -> 颜色值）
-    var styleColors: String = ""
+    var styleColors: String = "",
+    //夜间模式逐效果颜色（JSON 同格式；空 = 跟随白天），白天/墨水屏读白天色
+    var styleColorsNight: String = ""
 ) : Parcelable {
 
     override fun equals(other: Any?): Boolean {
@@ -59,4 +61,43 @@ data class HighlightRule(
     val styleColorsMap: Map<Int, Int> by lazy {
         BookmarkStyle.parseStyleColors(styleColors)
     }
+
+    @delegate:Transient
+    @delegate:Ignore
+    @IgnoredOnParcel
+    val styleColorsNightMap: Map<Int, Int> by lazy {
+        BookmarkStyle.parseStyleColors(styleColorsNight)
+    }
+
+    /**
+     * 按当前阅读模式取生效颜色：夜间用夜间色，未单独设置的位回落白天色；
+     * 白天（及墨水屏，由调用方保证 isNightTheme=false）直接用白天色。
+     */
+    fun effectiveStyleColors(isNightTheme: Boolean): Map<Int, Int> {
+        return effectiveHighlightStyleColors(styleColorsMap, styleColorsNightMap, isNightTheme)
+    }
+}
+
+/**
+ * 高亮生效色合并：白天直接用白天色；夜间时夜间色逐位覆盖，未设置(0)的位回落白天色。
+ * 顶层纯函数，便于 JVM 单测直接断言行为。
+ */
+internal fun effectiveHighlightStyleColors(
+    day: Map<Int, Int>,
+    night: Map<Int, Int>,
+    isNightTheme: Boolean
+): Map<Int, Int> {
+    if (!isNightTheme || night.isEmpty()) {
+        return day
+    }
+    if (day.isEmpty()) {
+        return night
+    }
+    val merged = HashMap(day)
+    night.forEach { (bit, color) ->
+        if (color != 0) {
+            merged[bit] = color
+        }
+    }
+    return merged
 }

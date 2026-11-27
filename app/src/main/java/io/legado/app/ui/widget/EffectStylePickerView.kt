@@ -40,8 +40,10 @@ class EffectStylePickerView @JvmOverloads constructor(
     private val llEffectColors by lazy { findViewById<LinearLayout>(R.id.ll_effect_colors) }
 
     private val effectColorMap = mutableMapOf<Int, Int>()
+    private val effectColorMapNight = mutableMapOf<Int, Int>()
     private var fallbackColor = 0
     private var fragmentManager: FragmentManager? = null
+    private var nightUiEnabled = false
 
     init {
         orientation = VERTICAL
@@ -57,9 +59,24 @@ class EffectStylePickerView @JvmOverloads constructor(
      * 设置初始状态。fallbackColor 为未单独设置颜色时的展示兜底色（如书签全局颜色，规则场景传 0）。
      */
     fun setStyles(style: Int, styleColors: Map<Int, Int>, fallbackColor: Int) {
+        setStyles(style, styleColors, emptyMap(), fallbackColor)
+    }
+
+    /**
+     * 带夜间颜色的设置（高亮规则用）；nightUiEnabled 时每个效果同时展示白天/夜间两个色块。
+     */
+    fun setStyles(
+        style: Int,
+        styleColors: Map<Int, Int>,
+        styleColorsNight: Map<Int, Int>,
+        fallbackColor: Int
+    ) {
         this.fallbackColor = fallbackColor
+        nightUiEnabled = true
         effectColorMap.clear()
         effectColorMap.putAll(styleColors)
+        effectColorMapNight.clear()
+        effectColorMapNight.putAll(styleColorsNight)
         checkStyleBoxes(style)
         rebuildEffectColorRows()
     }
@@ -77,6 +94,10 @@ class EffectStylePickerView @JvmOverloads constructor(
 
     fun getStyleColorsJson(): String {
         return BookmarkStyle.toStyleColorsJson(effectColorMap)
+    }
+
+    fun getStyleColorsNightJson(): String {
+        return BookmarkStyle.toStyleColorsJson(effectColorMapNight)
     }
 
     private fun checkStyleBoxes(styles: Int) {
@@ -151,6 +172,8 @@ class EffectStylePickerView @JvmOverloads constructor(
                     text = context.getString(nameRes)
                     textSize = 13f
                     setTextColor(context.getCompatColor(R.color.secondaryText))
+                    // 日月两行时用无障碍描述区分，避免屏幕阅读器只念同一条效果名
+                    if (nightUiEnabled) contentDescription = "${context.getString(nameRes)}（白天）"
                     layoutParams = LayoutParams(
                         0,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -158,14 +181,45 @@ class EffectStylePickerView @JvmOverloads constructor(
                     )
                 }
             )
-            val colorPanel = ColorPanelView(context).apply {
-                color = effectColorOrFallback(bit)
-                layoutParams = LayoutParams(32.dpToPx(), 32.dpToPx())
-                setOnClickListener {
-                    showColorPicker(bit)
-                }
+            fun addColorPanel(
+                color: Int,
+                onLongClick: (() -> Boolean)? = null,
+                onClick: () -> Unit
+            ) {
+                row.addView(
+                    ColorPanelView(context).apply {
+                        this.color = color
+                        layoutParams = LayoutParams(32.dpToPx(), 32.dpToPx())
+                        setOnClickListener { onClick() }
+                        if (onLongClick != null) {
+                            setOnLongClickListener { onLongClick() }
+                        }
+                    }
+                )
             }
-            row.addView(colorPanel)
+            addColorPanel(effectColorOrFallback(bit)) { showColorPicker(bit) }
+            if (nightUiEnabled) {
+                row.addView(
+                    TextView(context).apply {
+                        text = "（夜间）"
+                        textSize = 12f
+                        setTextColor(context.getCompatColor(R.color.secondaryText))
+                        layoutParams = LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { marginStart = 8.dpToPx() }
+                    }
+                )
+                addColorPanel(
+                    effectColorNightOrDay(bit),
+                    {
+                        // 长按夜间色块清除：未单独设置时回落白天色
+                        effectColorMapNight.remove(bit)
+                        rebuildEffectColorRows()
+                        true
+                    }
+                ) { showColorPicker(bit + NIGHT_DIALOG_FLAG) }
+            }
             llEffectColors.addView(row)
         }
     }
@@ -176,8 +230,19 @@ class EffectStylePickerView @JvmOverloads constructor(
             ?: appCtx.accentColor
     }
 
+    /** 夜间色块展示色：未单独设置夜间色时回落白天色规则 */
+    private fun effectColorNightOrDay(styleBit: Int): Int {
+        val night = effectColorMapNight[styleBit]
+        if (night != null && night != 0) {
+            return night
+        }
+        return effectColorOrFallback(styleBit)
+    }
+
     private fun showColorPicker(dialogId: Int) {
         val fragmentManager = fragmentManager ?: return
+        val night = dialogId >= NIGHT_DIALOG_FLAG
+        val styleBit = if (night) dialogId - NIGHT_DIALOG_FLAG else dialogId
         val dialog = ColorPreference.ColorPickerDialogCompat.newBuilder()
             .setDialogType(ColorPickerDialog.TYPE_PRESETS)
             .setDialogTitle(R.string.bookmark_color)
@@ -188,7 +253,7 @@ class EffectStylePickerView @JvmOverloads constructor(
             .setShowAlphaSlider(false)
             .setShowColorShades(true)
             .setShowDefaultColorButton(false)
-            .setColor(effectColorOrFallback(dialogId))
+            .setColor(if (night) effectColorNightOrDay(styleBit) else effectColorOrFallback(styleBit))
             .setDialogId(dialogId)
             .create()
         dialog.setColorPickerDialogListener(this)
@@ -196,20 +261,28 @@ class EffectStylePickerView @JvmOverloads constructor(
     }
 
     override fun onColorSelected(dialogId: Int, color: Int) {
+        val night = dialogId >= NIGHT_DIALOG_FLAG
+        val styleBit = if (night) dialogId - NIGHT_DIALOG_FLAG else dialogId
+        val map = if (night) effectColorMapNight else effectColorMap
         val value = if (color == ColorPreference.ColorPickerDialogCompat.DEFAULT_COLOR) {
             0
         } else {
             color
         }
         if (value == 0) {
-            effectColorMap.remove(dialogId)
+            map.remove(styleBit)
         } else {
-            effectColorMap[dialogId] = value
+            map[styleBit] = value
         }
         rebuildEffectColorRows()
     }
 
     override fun onDialogDismissed(dialogId: Int) {
+    }
+
+    companion object {
+        // 颜色选择器 dialogId 的夜间位；效果位最多到 32，不会冲突
+        private const val NIGHT_DIALOG_FLAG = 64
     }
 
 }

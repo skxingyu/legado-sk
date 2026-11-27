@@ -45,6 +45,12 @@ object ChapterProvider {
     const val hiddenReviewChar = '\u2060'
     const val indentChar = "　"
 
+    /**
+     * 高亮规则是否按夜间配色取色。排版与缓存键必须同源，否则主题切换后已排好的页会残留旧色。
+     */
+    val ruleColorsNight: Boolean
+        get() = !AppConfig.isEInkMode && AppConfig.isNightTheme
+
     @JvmStatic
     var viewWidth = 0
         private set
