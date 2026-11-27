@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -21,6 +22,7 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.help.IntentHelp
+import io.legado.app.help.bgm.BgmSettingsStore
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.tts.TtsCacheParams
 import io.legado.app.lib.dialogs.showDecimalInputDialog
@@ -47,6 +49,7 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.stackTraceStr
 import io.legado.app.utils.toastOnUi
 import java.math.BigDecimal
 import kotlin.math.roundToInt
@@ -102,6 +105,15 @@ enum class ReadAloudConfigGroup(
         setOf(
             PreferKey.ttsEngine,
             PreferKey.sysTtsConfig
+        )
+    ),
+    Bgm(
+        R.string.read_aloud_group_bgm,
+        setOf(
+            PreferKey.bgmEnabled,
+            PreferKey.bgmVolume,
+            PreferKey.bgmRepeatMode,
+            PreferKey.bgmPickTracks
         )
     );
 
@@ -228,6 +240,19 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
 
         private var selectedGroup = ReadAloudConfigGroup.Basic
 
+        /** SAF 选曲：只追加不覆盖，曲目与权限都由 BgmSettingsStore 持久化 */
+        private val bgmTrackPicker = registerForActivityResult(
+            ActivityResultContracts.OpenMultipleDocuments()
+        ) { uris ->
+            if (uris.isNullOrEmpty()) return@registerForActivityResult
+            runCatching { BgmSettingsStore.addTracks(uris) }
+                .onSuccess {
+                    upBgmTrackSummary()
+                    postEvent(PreferKey.bgmSettings, "")
+                }
+                .onFailure { toastOnUi(getString(R.string.bgm_track_add_failed, it.stackTraceStr)) }
+        }
+
         /**
          * 是否按页签分组过滤。**只有**由 [ReadAloudConfigDialog] 承载（即带顶部页签）时为 true；
          * ConfigActivity 直接复用本 Fragment 时没有页签，过滤会把整页清空——那里必须全显示。
@@ -281,7 +306,13 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
             upPlaybackPanelDurationSummary()
             upSpeechRateSummary()
             upBluetoothReadAloudSkipIntervalSummary()
+            upBgmTrackSummary()
             if (groupFilterEnabled) applyGroupFilter()
+        }
+
+        private fun upBgmTrackSummary() {
+            findPreference<Preference>(PreferKey.bgmPickTracks)?.summary =
+                BgmSettingsStore.tracksSummary()
         }
 
         /**
@@ -335,6 +366,7 @@ class ReadAloudConfigDialog : BasePrefDialogFragment() {
                 PreferKey.bluetoothReadAloudSkipInterval ->
                     showBluetoothReadAloudSkipIntervalDialog()
                 PreferKey.readAloudPlaybackPanelDuration -> showPlaybackPanelDurationDialog()
+                PreferKey.bgmPickTracks -> bgmTrackPicker.launch(arrayOf("audio/*"))
             }
             return super.onPreferenceTreeClick(preference)
         }

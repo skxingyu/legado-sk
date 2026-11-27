@@ -178,6 +178,36 @@
             android:key="sysTtsConfig"
             app:iconSpaceReserved="false" />
 
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="bgmEnabled"
+            android:summary="@string/bgm_enabled_summary"
+            android:title="@string/bgm_enabled"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.SeekBarPreference
+            android:defaultValue="15"
+            android:key="bgmVolume"
+            android:summary="@string/bgm_volume_summary"
+            android:title="@string/bgm_volume"
+            app:MaxValue="100"
+            app:MinValue="0"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.NameListPreference
+            android:defaultValue="0"
+            android:entries="@array/bgm_repeat_mode_entries"
+            android:entryValues="@array/bgm_repeat_mode_values"
+            android:key="bgmRepeatMode"
+            android:title="@string/bgm_repeat_mode"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="bgmPickTracks"
+            android:summary="@string/bgm_pick_tracks_summary"
+            android:title="@string/bgm_pick_tracks"
+            app:iconSpaceReserved="false" />
+
     </io.legado.app.lib.prefs.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

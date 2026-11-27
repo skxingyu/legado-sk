@@ -58,6 +58,7 @@ import io.legado.app.constant.NotificationId
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.Status
 import io.legado.app.help.MediaHelp
+import io.legado.app.help.bgm.BgmPlaybackController
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.glide.ImageLoader
@@ -117,6 +118,7 @@ internal fun decideChapterConsumption(
  */
 abstract class BaseReadAloudService : BaseService(),
     AudioManager.OnAudioFocusChangeListener {
+    private var bgmController: BgmPlaybackController? = null
 
     companion object {
         /** 这些状态在播放线程（IO）写、在主线程读，必须 @Volatile 才能及时可见。 */
@@ -886,6 +888,7 @@ abstract class BaseReadAloudService : BaseService(),
         initMediaSession()
         initBroadcastReceiver()
         initPhoneStateListener()
+        bgmController = BgmPlaybackController(this)
         application.registerActivityLifecycleCallbacks(appFloatingLifecycleCallbacks)
         appFloatingActivity = ReadBookActivity.activeActivity()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
@@ -941,6 +944,12 @@ abstract class BaseReadAloudService : BaseService(),
         }
         observeSharedPreferences { _, key ->
             when (key) {
+                PreferKey.bgmSettings,
+                PreferKey.bgmEnabled,
+                PreferKey.bgmVolume,
+                PreferKey.bgmRepeatMode -> {
+                    bgmController?.reloadSettings()
+                }
                 PreferKey.ignoreAudioFocus,
                 PreferKey.pauseReadAloudWhilePhoneCalls -> {
                     initPhoneStateListener()
@@ -1092,6 +1101,8 @@ abstract class BaseReadAloudService : BaseService(),
             ReadAloud.clearAloudPosition()
         }
         abandonFocus()
+        bgmController?.release()
+        bgmController = null
         unregisterReceiver(broadcastReceiver)
         postEvent(EventBus.ALOUD_STATE, Status.STOP)
         removeReadAloudFloatingWindow()
@@ -1295,6 +1306,7 @@ abstract class BaseReadAloudService : BaseService(),
         updateReadAloudFloatingPlayState()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
         postEvent(EventBus.ALOUD_STATE, Status.PLAY)
+        bgmController?.onPlaybackStarted()
     }
 
     abstract fun playStop()
@@ -1317,6 +1329,7 @@ abstract class BaseReadAloudService : BaseService(),
         updateReadAloudFloatingPlayState()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PAUSED)
         postEvent(EventBus.ALOUD_STATE, Status.PAUSE)
+        bgmController?.onPlaybackPaused()
         ReadBook.uploadProgress()
         doDs()
     }
@@ -1380,6 +1393,7 @@ abstract class BaseReadAloudService : BaseService(),
         updateReadAloudFloatingPlayState()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
         postEvent(EventBus.ALOUD_STATE, Status.PLAY)
+        bgmController?.onPlaybackStarted()
     }
 
     abstract fun upSpeechRate(reset: Boolean = false)

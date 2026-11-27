@@ -125,6 +125,18 @@
         <item>自定义</item>
     </string-array>
 
+    <string-array name="bgm_repeat_mode_entries">
+        <item>列表循环</item>
+        <item>单曲循环</item>
+        <item>随机播放</item>
+    </string-array>
+
+    <string-array name="bgm_repeat_mode_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
     <string-array name="tip_divider_color">
         <item>默认</item>
         <item>跟随内容</item>

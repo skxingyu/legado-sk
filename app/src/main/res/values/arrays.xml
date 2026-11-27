@@ -277,6 +277,18 @@
 		<item>Customize</item>
 	</string-array>
 
+	<string-array name="bgm_repeat_mode_entries">
+		<item>List loop</item>
+		<item>Single loop</item>
+		<item>Shuffle</item>
+	</string-array>
+
+	<string-array name="bgm_repeat_mode_values">
+		<item>0</item>
+		<item>1</item>
+		<item>2</item>
+	</string-array>
+
 	<string-array name="tip_divider_color">
 		<item>Default</item>
 		<item>Same color as content</item>
