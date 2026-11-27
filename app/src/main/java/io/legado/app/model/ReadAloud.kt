@@ -4,9 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.IntentAction
+import io.legado.app.constant.LogModule
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.help.book.isAudio
@@ -31,6 +33,9 @@ import io.legado.app.utils.postEvent
 import io.legado.app.utils.startForegroundServiceCompat
 import io.legado.app.utils.toastOnUi
 import splitties.init.appCtx
+
+/** 位置发布日志的最小间隔：按字符上报的引擎会高频发布，逐条打日志会刷爆 AppLog。 */
+private const val PUBLISH_LOG_INTERVAL_MS = 1_000L
 
 /** Absolute text position shared by every read-aloud engine and the reader UI. */
 data class ReadAloudPosition(
@@ -62,6 +67,7 @@ object ReadAloud {
 
     private var pendingSwitchPosition: ReadAloudPosition? = null
     private var positionGeneration = 0L
+    private var lastPublishLogAt = 0L
 
     @Synchronized
     fun beginPositionSwitch(position: ReadAloudPosition) {
@@ -81,19 +87,30 @@ object ReadAloud {
     fun publishAloudPosition(
         position: ReadAloudPosition,
         syncView: Boolean = false,
-    ): ReadAloudPositionUpdate {
+    ): ReadAloudPositionUpdate? {
         val previousPosition = aloudPosition
+        val switchConfirmed = pendingSwitchPosition == position
+        if (previousPosition == position && !syncView && !switchConfirmed) {
+            // 同一位置的重复发布（按字符上报的引擎尤甚）不广播、不递增 generation：
+            // 下游观察者会重排页面、失效绘制缓存，重复事件等于纯重绘开销。
+            // 注意 pendingSwitchPosition 必须原样保留，否则换源后不再跟随。
+            return null
+        }
         aloudPosition = position
         val generation = ++positionGeneration
-        val switchConfirmed = pendingSwitchPosition == position
         if (switchConfirmed) {
             pendingSwitchPosition = null
         }
-        AppLog.putDebug(
-            "[朗读] 位置发布 ch:${position.chapterIndex} pos:${position.chapterPosition} " +
-                "gen:$generation confirmed:$switchConfirmed syncView:$syncView " +
-                "prev:${previousPosition?.let { "ch${it.chapterIndex}:${it.chapterPosition}" } ?: "null"}"
-        )
+        val now = SystemClock.elapsedRealtime()
+        if (syncView || switchConfirmed || now - lastPublishLogAt >= PUBLISH_LOG_INTERVAL_MS) {
+            lastPublishLogAt = now
+            AppLog.putDebug(
+                "[朗读] 位置发布 ch:${position.chapterIndex} pos:${position.chapterPosition} " +
+                    "gen:$generation confirmed:$switchConfirmed syncView:$syncView " +
+                    "prev:${previousPosition?.let { "ch${it.chapterIndex}:${it.chapterPosition}" } ?: "null"}",
+                module = LogModule.READ_ALOUD
+            )
+        }
         return ReadAloudPositionUpdate(
             position,
             previousPosition,
