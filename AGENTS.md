@@ -409,7 +409,7 @@ uiautomator2 / ADB
   - **回归锁**：`ReadAloudStartLayoutWaitGuardTest` 3 项（`if (!started)` 改 `if (false)` 实测 1/3 RED）。
   - **平板实测（`HA1KAPWG`，10141→10143/10144/10145 覆盖，`firstInstallTime` 仍 `2026-10-30 14:00:50`）**：真实命中第 553 章 `completed:false` → 「章节未排版完成，推迟启动」→ 1.4 秒后「章节排版完成」→ 同一毫秒自动重放 `readAloud 请求 completed:true` → `onStartCommand act=play` → `状态事件:1 isRun:true`，无需再点。超时路径实测 10.0 秒输出「等待章节排版超时，放弃启动」。正常朗读（`completed:true`）仍立即启动。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `daf016925e2552d7a8eaed19562e67b5`）+ `legado_sk_3.26.120714c_10145_arm64-v8a.apk`（36,280,894 B）+ `…_（共存版）.apk`（36,280,762 B，md5 `65c643edcf048d7c3b7e361a5a911fc0`）。aapt 确认 `io.legado.app.c` / `io.legado.app.sk2` + 10145 + 中文名「阅读SK」，apksigner 两者均 0。`release/` 只留本版（10139/10141 的包已删，均从未发布 Release）。
-  - **未跑**：全量单测（只跑新增 3 项）；超时 toast 的界面显示未截图（日志已确认触发）。
+  - **单测**：`testAppReleaseUnitTest` **395 项 / 10 失败 / 0 跳过**，失败集与 10141 一致（`CacheTaskStoreTest` 9 + `ReadBookConfigTest.sanitize_clampsUnsafeLineSpacing`），无新增；新增 `ReadAloudStartLayoutWaitGuardTest` 3 项。⚠️ 超时 toast 的界面显示未截图（日志已确认触发）。
   - ⚠️ **调试副产物**：13:33:22 平板在断网状态下出现一次 `Fatal signal 11 (SIGSEGV) in Jit thread pool` 进程崩溃（ART JIT 线程，非本版改动路径），崩溃发生在 `startForegroundService` 之后，导致那一次朗读未启动；复测未再出现。如再遇到需单独抓 tombstone。
 - ✅ **10141（`3.26.112749c`）—— 历史交付，未发布**（修「内置语音包引擎选音色不生效/豆包只有一个默认音色」）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `27bbd9f3`（池各自记引擎）、`f6609f3f`（改完立即刷新路由）。
