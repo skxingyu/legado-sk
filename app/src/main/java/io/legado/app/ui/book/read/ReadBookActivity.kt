@@ -337,6 +337,14 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var bookChanged = false
     private var bookmarkLoadChapterIndex = -1
     private var finishReadAloudBackstage = false
+    /**
+     * 点击朗读时当前章还没排版完成（含配图下载）：记住起点，等
+     * [contentLoadFinish] 重放一次。不能静默丢弃——那表现为「点朗读没反应，
+     * 多点几次才行」（真机平板 2026-12-07 复现：章节实例替换到排版完成之间
+     * 的窗口内连点 5 次全部无声、无面板、无服务）。
+     */
+    private var pendingReadAloudStart: ReadAloudPosition? = null
+    private var pendingReadAloudStartTimeout: Job? = null
     /** 回退设置音频书直进听书页的 handoff 模式，upContent（当前章节显示完成）时消费一次 */
     private var pendingDirectAudioPlayMode: String? = null
     private val readAloudPanelFadeDuration = 140L
@@ -1837,6 +1845,17 @@ class ReadBookActivity : BaseReadBookActivity(),
             intent.removeExtra("readAloud")
             ReadBook.readAloud()
         }
+        // 排版完成：补发上一次因「章节尚未排版完成」被推迟的朗读请求。
+        // 等待期间用户已切章则直接丢弃：不能让排版完成把视角拉回旧章。
+        pendingReadAloudStart?.let { position ->
+            pendingReadAloudStart = null
+            pendingReadAloudStartTimeout?.cancel()
+            if (ReadBook.durChapterIndex == position.chapterIndex) {
+                setAloudStart(position)
+            } else {
+                ReadAloud.cancelPositionSwitch()
+            }
+        }
         loadStates = true
         val currentChapterIndex = ReadBook.durChapterIndex
         val force = aiChapterPurifyRefreshChapterIndex == currentChapterIndex
@@ -2692,10 +2711,13 @@ class ReadBookActivity : BaseReadBookActivity(),
             val pageStart = current.getReadLength(pageIndex)
             // 只切朗读位置，绝不直写显示进度（durChapterPos）。
             // 显示是否跟随、何时翻页，由观察者里的跟随规则基于位置事件现算判定。
-            ReadBook.readAloud(
+            val started = ReadBook.readAloud(
                 startPos = (position.chapterPosition - pageStart).coerceAtLeast(0),
                 pageIndex = pageIndex,
             )
+            if (!started) {
+                armPendingReadAloudStart(position)
+            }
         }
         if (chapter?.chapter?.index == position.chapterIndex) {
             start()
@@ -2721,6 +2743,32 @@ class ReadBookActivity : BaseReadBookActivity(),
                 module = LogModule.READ_ALOUD
             )
             toastOnUi("无法定位朗读位置，请重新选择")
+        }
+    }
+
+    /**
+     * 章节还没排版完成时推迟朗读启动：等 [contentLoadFinish] 重放；超时则明确提示，
+     * 不让「点了没反应」变成永久静默。
+     */
+    private fun armPendingReadAloudStart(position: ReadAloudPosition) {
+        AppLog.putDebug(
+            "[朗读] 章节未排版完成，推迟启动 ch:${position.chapterIndex} " +
+                "pos:${position.chapterPosition}",
+            module = LogModule.READ_ALOUD
+        )
+        pendingReadAloudStart = position
+        pendingReadAloudStartTimeout?.cancel()
+        pendingReadAloudStartTimeout = lifecycleScope.launch {
+            delay(READ_ALOUD_LAYOUT_WAIT_TIMEOUT_MS)
+            if (pendingReadAloudStart == position) {
+                pendingReadAloudStart = null
+                ReadAloud.cancelPositionSwitch()
+                AppLog.put(
+                    "[朗读] 等待章节排版超时，放弃启动",
+                    module = LogModule.READ_ALOUD
+                )
+                toastOnUi(R.string.read_aloud_wait_layout_timeout)
+            }
         }
     }
 
@@ -3749,6 +3797,8 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onDestroy() {
         cancelAiChapterPurify()
         super.onDestroy()
+        pendingReadAloudStartTimeout?.cancel()
+        pendingReadAloudStart = null
         if (activeActivityRef?.get() === this) {
             activeActivityRef = null
         }
@@ -4036,6 +4086,8 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     companion object {
         const val RESULT_DELETED = 100
+        /** 点击朗读时章节未排版完成的最长等待；超时后提示而不是继续静默 */
+        private const val READ_ALOUD_LAYOUT_WAIT_TIMEOUT_MS = 10_000L
         /** 回退设置音频书直进听书页：intent extra，值为 handoff 模式 */
         const val EXTRA_DIRECT_AUDIO_PLAY = "directAudioPlay"
         const val DIRECT_AUDIO_PLAY_ALL = "all"

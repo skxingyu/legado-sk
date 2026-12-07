@@ -593,17 +593,28 @@ object ReadBook : CoroutineScope by MainScope() {
 
     /**
      * 朗读
+     *
+     * @return true 表示已把播放请求交给朗读服务；false 表示当前章还没有可朗读的
+     * 排版结果（章节正在排版、含配图下载等）。调用方应等待
+     * [CallBack.contentLoadFinish] 后重放，而不是静默丢弃。
      */
     fun readAloud(
         play: Boolean = true,
         startPos: Int = 0,
         pageIndex: Int = durPageIndex,
-    ) {
-        book ?: return
-        val textChapter = curTextChapter ?: return
-        if (textChapter.isCompleted) {
-            ReadAloud.play(appCtx, play, pageIndex = pageIndex, startPos = startPos)
-        }
+    ): Boolean {
+        val textChapter = curTextChapter
+        AppLog.putDebug(
+            "[朗读] readAloud 请求 play:$play page:$pageIndex startPos:$startPos " +
+                "book:${book?.name} chapter:${textChapter?.chapter?.index} " +
+                "completed:${textChapter?.isCompleted} pages:${textChapter?.pageSize} " +
+                "durChapter:$durChapterIndex durPos:$durChapterPos"
+        )
+        book ?: return false
+        textChapter ?: return false
+        if (!textChapter.isCompleted) return false
+        ReadAloud.play(appCtx, play, pageIndex = pageIndex, startPos = startPos)
+        return true
     }
 
     suspend fun loadTextChapterForReadAloud(
@@ -925,6 +936,10 @@ object ReadBook : CoroutineScope by MainScope() {
                         chapterLayoutKeys[chapter.index] = layoutKey
                         currentLayoutKey = layoutKey
                     }
+                    AppLog.putDebug(
+                        "[朗读] 章节实例替换 ch:${chapter.index} " +
+                            "completed:${textChapter.isCompleted} pages:${textChapter.pageSize}"
+                    )
                     callBack?.upMenuView()
                     var available = false
                     for (page in textChapter.layoutChannel) {
@@ -944,6 +959,10 @@ object ReadBook : CoroutineScope by MainScope() {
                     }
                     migrateLegacyAudioProgress(book, textChapter)
                     if (upContent) callBack?.upContent(offset, !available && resetPageOffset)
+                    AppLog.putDebug(
+                        "[朗读] 章节排版完成 ch:${chapter.index} " +
+                            "completed:${textChapter.isCompleted} pages:${textChapter.pageSize}"
+                    )
                     curPageChanged()
                     callBack?.contentLoadFinish("loadChapter")
                 }
@@ -978,6 +997,11 @@ object ReadBook : CoroutineScope by MainScope() {
             return@async
         }.onError {
             if (it is CancellationException) {
+                AppLog.putDebug(
+                    "[朗读] 章节排版取消 ch:${chapter.index} " +
+                        "cur:${curTextChapter?.chapter?.index} " +
+                        "completed:${curTextChapter?.isCompleted} pages:${curTextChapter?.pageSize}"
+                )
                 return@onError
             }
             AppLog.put("ChapterProvider ERROR", it)
