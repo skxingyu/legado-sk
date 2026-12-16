@@ -267,6 +267,7 @@ abstract class BaseReadAloudService : BaseService(),
     private var notificationCardCover: Bitmap? = null
     private var notificationCardBgCollapsed: Bitmap? = null
     private var notificationCardBgExpanded: Bitmap? = null
+    private var notificationCardTopColor: Int = 0xFF2A2320.toInt()
     private var notificationCoverSmall: Bitmap? = null
     private var notificationCoverLarge: Bitmap? = null
     @Volatile
@@ -1936,6 +1937,7 @@ abstract class BaseReadAloudService : BaseService(),
         var nSubtitle = currentReadAloudChapterTitle()
         if (nSubtitle.isNullOrBlank())
             nSubtitle = getString(R.string.read_aloud_s)
+        ensureNotificationBitmaps()
         val contentIntent = activityPendingIntent<AudioPlayActivity>("readAloudPlayer") {
             putExtra("bookUrl", ReadBook.book?.bookUrl)
             putExtra("readAloudSession", true)
@@ -1945,6 +1947,8 @@ abstract class BaseReadAloudService : BaseService(),
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setColor(notificationCardTopColor)
+            .setColorized(true)
             .setSmallIcon(R.drawable.ic_status_bar_r)
             .setSubText(getString(R.string.read_aloud))
             .setOngoing(true)
@@ -1955,7 +1959,6 @@ abstract class BaseReadAloudService : BaseService(),
             .setVibrate(null)
             .setSound(null)
             .setLights(0, 0, 0)
-        ensureNotificationBitmaps()
         builder.setCustomContentView(
             buildReadAloudRemoteViews(
                 R.layout.notification_read_aloud_collapsed,
@@ -1982,6 +1985,7 @@ abstract class BaseReadAloudService : BaseService(),
         val average = readAloudNotificationAverageColor(cover) ?: 0xFF2A2320.toInt()
         val top = readAloudNotificationCardColor(average)
         val bottom = readAloudNotificationCardBottomColor(top)
+        notificationCardTopColor = top
         notificationCardBgCollapsed = readAloudNotificationCardBackground(top, bottom, 120, 16, 4f)
         notificationCardBgExpanded = readAloudNotificationCardBackground(top, bottom, 120, 46, 6f)
         notificationCoverSmall = readAloudNotificationCoverThumbnail(cover, 72, 18f)
