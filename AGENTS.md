@@ -80,6 +80,7 @@
 | 设备 | 型号 | 序列号 | 备注 |
 |---|---|---|---|
 | 手机 | 小米 Redmi `23049RAD8C`（`marble`） | `72a2b362` | 2026-09-29 核实：Android 13 / HyperOS（MIUI `V140`）/ arm64-v8a |
+| 测试手机（2026-12-16 接入） | 22041211AC（`rubens`） | `Q8YTYDBUSK6XOBPJ` | Android 14；只装正式版 `io.legado.app.c`，用作 10146 实际使用测试 |
 | 平板 | 联想 TB-9707F | `HA1KAPWG` | Android 14 |
 
 - ⚠️ **作者自 2026-10-30 起主用正式版 `io.legado.app.c`，共存版 `io.legado.app.sk2` 不再主用**（只保留作并行验证/备用）。因此：真机覆盖安装优先 **`legado_sk_<ver>_<code>_arm64-v8a.apk`**（正式版）；若目标机只装过共存版，装正式版会变成"多出一个空 App"而不是升级（两包签名相同但包名不同，不能互覆）。
@@ -410,6 +411,8 @@ uiautomator2 / ADB
   - **行为变化**：去掉 MediaStyle 后系统媒体卡片能力（Quick Settings 媒体轮播 / 输出切换与投屏图标 / 锁屏系统媒体控制）不再出现；硬件/蓝牙媒体键仍由 MediaSession/`MediaButtonReceiver` 处理。
   - **单测**：`testAppReleaseUnitTest` **401 项 / 10 失败 / 1 跳过**，失败集与 10145 同基线（`CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1）。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `8a6e22311a4d2bb57f6fad9aafa4802a`）+ `legado_sk_3.26.121613c_10146_arm64-v8a.apk`（36,290,039 B）+ `…_（共存版）.apk`（36,289,759 B，md5 `6e9e34f6aa38f407a513ac95e9bdd6a3`）。aapt/apksigner：两个包均为 10146 / `3.26.121613c` / 阅读SK / arm64-v8a，签名 exit 0。⚠️ `release/` 中 10145 的两个旧包**暂保留**（从未发布 Release，按规矩删除前待作者确认）。
+  - **测试手机覆盖（2026-12-16）**：`Q8YTYDBUSK6XOBPJ`（22041211AC / rubens / Android 14，只装正式版）10127→10146 覆盖成功，`versionCode=10146`、`versionName=3.26.121613c`、`firstInstallTime` 仍 `2026-10-30 17:31:43`、`crash` buffer 本应用 0 条；按作者要求留作实际使用，**再决定是否发布**。
+  - **发布准备**：发布说明草稿已备 `companion/发布说明-10146.md`（含发布前检查清单；当前未发布、未推送）。
 - ✅ **10145（`3.26.120714c`）—— 历史交付，未发布**（修「点击朗读有时没反应，要多点几次才行」）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `1a075f9e`（修复 + 回归锁）。
   - **复现（平板 `HA1KAPWG`，10141）**：阅读页连点菜单「朗读」5 次，日志只有 `[朗读] 从本页读` / `[朗读] 双击换段`，**无服务启动、无面板、无声、无 toast**；切章后立刻成功。
