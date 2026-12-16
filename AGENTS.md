@@ -397,11 +397,20 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10146` 递增**。
+> **下一次交付 versionCode 从 `10147` 递增**。
 
 ---
 
-- ✅ **10145（`3.26.120714c`）—— 当前交付，未发布**（修「点击朗读有时没反应，要多点几次才行」）：
+- ✅ **10146（`3.26.121613c`）—— 当前交付，未发布**（听书通知改自定义卡片 + 进度条，解决亮色封面白字看不清）：
+  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `23d8e7c0`（通知卡片/进度/配色）+ `3878bd82`（系统 colorized 深色背景）。
+  - **根因**：听书通知原来是系统 `MediaStyle` 卡片，`METADATA_KEY_ART=封面` 让 SystemUI 用封面做背景；浅色封面会生成浅底而系统仍用白字（平板实拍确认）→ 看不清。且 `METADATA_KEY_DURATION` 被注释、`PlaybackState.setState` 位置传的是段号，进度条不出现。
+  - **修法**：`BaseReadAloudService.createNotification()` 改为自绘 RemoteViews（`notification_read_aloud_expanded/collapsed.xml`，不设 MediaStyle），保留 MediaSession 供蓝牙/媒体键；封面取主色后压暗到固定亮度阈值（`readaloud/ReadAloudNotificationHelper.kt`，`MAX_CARD_LUMA=60`）+ 固定白字 + 系统 colorized 深色底，任意封面都保证对比度；卡片按钮为定时/上一章/暂停继续/下一章，点卡片进 `AudioPlayActivity`；进度条复用 `ReadAloudProgress`（TTS 显示「段 x / 共 y 段」，书源音频显示 mm:ss），`publishParagraphProgress`/`publishTimeProgress` 触发节流刷新 RemoteViews（TTS 300ms / 音频 1000ms），不重发 MediaMetadata。
+  - **回归锁**：`ReadAloudNotificationCardTest` 6 项（浅色封面压暗后亮度 ≤60 且底部更暗、暗色封面保色相、段落/单段/时间/空进度映射）。
+  - **模拟器实测（`emulator-5554` Android 14，10139→10146 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 同装，`firstInstallTime` 仍 `2026-09-21 10:09:56`）**：展开卡片（深色底 + 封面缩略图 + 章节名 + 「正在朗读: 书名」+ 四按钮 + 进度条 + 段 x/共 y 段）、折叠卡片（封面+标题+播放钮+进度条）、暂停/继续/定时（+10 分钟）、下一章（段 progress 重置）、点卡片进听书页、TTS 进度随朗读更新；浅色封面（白底蓝调）下白字清晰；`logcat -b crash` 本应用 0 条。⚠️ **未测锁屏展示**（模拟器无锁屏），也未测书源音频（模拟器无可用书源音频）；真机由作者验证。
+  - **行为变化**：去掉 MediaStyle 后系统媒体卡片能力（Quick Settings 媒体轮播 / 输出切换与投屏图标 / 锁屏系统媒体控制）不再出现；硬件/蓝牙媒体键仍由 MediaSession/`MediaButtonReceiver` 处理。
+  - **单测**：`testAppReleaseUnitTest` **401 项 / 10 失败 / 1 跳过**，失败集与 10145 同基线（`CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1）。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `8a6e22311a4d2bb57f6fad9aafa4802a`）+ `legado_sk_3.26.121613c_10146_arm64-v8a.apk`（36,290,039 B）+ `…_（共存版）.apk`（36,289,759 B，md5 `6e9e34f6aa38f407a513ac95e9bdd6a3`）。aapt/apksigner：两个包均为 10146 / `3.26.121613c` / 阅读SK / arm64-v8a，签名 exit 0。⚠️ `release/` 中 10145 的两个旧包**暂保留**（从未发布 Release，按规矩删除前待作者确认）。
+- ✅ **10145（`3.26.120714c`）—— 历史交付，未发布**（修「点击朗读有时没反应，要多点几次才行」）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `1a075f9e`（修复 + 回归锁）。
   - **复现（平板 `HA1KAPWG`，10141）**：阅读页连点菜单「朗读」5 次，日志只有 `[朗读] 从本页读` / `[朗读] 双击换段`，**无服务启动、无面板、无声、无 toast**；切章后立刻成功。
   - **根因**：`ReadBook.readAloud()` 在 `curTextChapter.isCompleted == false` 时**静默 return**。`ReadBook.contentLoadFinish` 的 0 分支先把 `curTextChapter` 换成新实例（`isCompleted=false`，排版含章节配图下载），排版完成前点朗读就被丢弃；窗口实测 0.1~3.8 秒（配图/网络慢时更长），故表现为「随机、多点几次才行」。
@@ -421,15 +430,6 @@ uiautomator2 / ADB
   - **产物**：`release/legado-sk-arm64-v8a.apk` + `legado_sk_3.26.112749c_10141_arm64-v8a.apk`（36,278,602 B）。✅**共存版本次未编**（作者要求收尾）；10139 的两个包仍留在 `release/`（从未发布 Release，删除不可恢复，等作者决定）。
   - **手机 `72a2b362`（作者要求装真机待用）**：只装正式版、无 sk2；10129→10141 覆盖安装成功，`versionCode=10141`、`lastUpdateTime=2026-11-27 15:06:24`、`firstInstallTime=2026-10-30 17:34:58` **未变**，`crash` buffer 本应用 0 条。按惯例手机只装包、不翻界面验证，由作者实机使用后再决定发布或调整。
   - **未跑**：全量单测（只跑了新增 4 项）、模拟器回归、真机听感（豆包换音色后的实际发声由作者听感确认）。
-
-- ✅ **10139（`3.26.113424c`）—— 历史交付，未发布**（移植上游 legadoC 的 PR #20/#21/#22）：
-  - 分支 **main**。**DB 117→118→119**（`highlight_rules.styleColorsNight`、新表 `readRecordDetail`；`app/schemas/…/118.json`、`119.json` 已入库）。提交 `0c130832`（高亮日夜双色，118）→ `5ff59a52`（书架阅读进度）→ `c9119f1e`（朗读位置观察者 A1/A2）→ `32554ce9`（阅读记录按书×日，119）→ `7d905374`（缓存维护）→ `9d314296`（听书 BGM）→ `2a5d42ad`（位置发布去重）→ `e9facd90`（豆包引擎+说话人标签）→ `cbd673a7`（音色选择共用弹窗）。
-  - **来源与材料**：上游 `CCSSNE/legadoC` PR #20（flyleo-dev，merge `3b60fe10`）、#21（fengs2021，merge `a75117c4`）、#22（`6f5bf884`）。逐项审计、文本冲突实测与移植方案在 `test-records/port-upstream-prs/`（`PR20.md`/`PR21.md`/`PR22.md`/`移植方案-上游三PR.md`/`patches/*.patch`，gitignored）。
-  - **与上游的有意差异（勿合回）**：①上游 `4f25d9b3`/`814ceb58` 删掉了 BGM 接线与设置项，本版按 `e4d19491` **恢复**并补齐 `PreferKey.bgmPickTracks`；②`62dc7234` 原改「书行点击」，本仓书行已绑进书，改为挂**日摘要行**；③缓存维护的合法集走 `BookHelp.getChapterCacheFileNames` 唯一入口，不按文件名硬拼；④`readAloudRoleMark`（本仓无豆包时的死开关）未引入。
-  - **单测**：**388 项 / 10 失败 / 1 跳过**（`CacheTaskStoreTest`×9 + `ReadBookConfigTest.sanitize_clampsUnsafeLineSpacing`，与 10129 同基线）。新增 `HighlightStyleColorsTest`、`BookshelfProgressTest`、`ReadRecordDetailAccumulateTest`、`CacheMaintenanceRulesTest`、`BgmRepeatModeTest`。
-  - **模拟器回归（`emulator-5554`，10129→10139 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`）**：高亮日夜双色（页内切主题也不残留旧色）；书架进度在标签/紧凑/文件夹三种视图均正确、开关即时生效；朗读跟随不再重复发布同位置；阅读记录点日摘要弹「按书明细」、书行点按仍进书；缓存维护孤立文件端到端删除（注入探针→扫描命中→删除，同级 `tts_cache/` 保留）；BGM 播放期间音频焦点仍在朗读服务；朗读引擎列表出现「豆包语音（内置）」且短样本试听能起 AudioTrack。`logcat -b crash` 本应用 0 条。
-  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `ffd268edcbeaff6cbb31d190132dc2ce`）+ `legado_sk_3.26.113424c_10139_arm64-v8a.apk`（36,277,821 B）+ `…_（共存版）.apk`（36,277,700 B，md5 `d22b774aae80e9479cdf9b584b274d3a`）。aapt 确认 `io.legado.app.c`/`io.legado.app.sk2` + 10139 + 中文名「阅读SK」，apksigner 两者均 0。`release/` 只留本版（10129 的两包已删，从未发布）。
-  - ⚠️ **未发布、未推送**（作者要求 key=hold）。⚠️ **豆包引擎是逆向端点 + 硬编码 key**（`DoubaoTtsClient` 的 `WS_URL`/`APP_KEY`，`app/src/app/…/plugin/doubao/`）：实测整段长文本返回 `TTSInvalidText`，AI 选角依赖的模型免费额度已耗尽，**音频输出与选角均未验证**。⚠️ **真机回归未做**（作者自己做）。
 
 ### 7.1 环境快照（已逐项核对）
 
