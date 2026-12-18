@@ -104,6 +104,11 @@ class TTSReadAloudService : BaseReadAloudService() {
 
     private var textToSpeech: TextToSpeech? = null
     private var ttsInitFinish = false
+    private val ttsSpeakParams by lazy {
+        Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f)
+        }
+    }
     private val ttsUtteranceListener = TTSUtteranceListener()
     private var speakGeneration = 0
     private var ttsInitGeneration = 0
@@ -862,6 +867,7 @@ class TTSReadAloudService : BaseReadAloudService() {
         if (status == TextToSpeech.SUCCESS) {
             textToSpeech?.let {
                 restoreOrRememberVoice(it)
+                it.setPitch(1f)
                 it.setOnUtteranceProgressListener(ttsUtteranceListener)
                 ttsInitFinish = true
                 retryingTtsInit = false
@@ -919,6 +925,10 @@ class TTSReadAloudService : BaseReadAloudService() {
                 }
             }
             return
+        }
+        val defaultVoice = tts.defaultVoice
+        if (defaultVoice != null && tts.setVoice(defaultVoice) != TextToSpeech.SUCCESS) {
+            AppLog.putDebug("set default tts voice failed:${defaultVoice.name}")
         }
         tts.voice?.name?.takeIf { it.isNotBlank() }?.let {
             ttsVoiceName = it
@@ -1019,7 +1029,7 @@ class TTSReadAloudService : BaseReadAloudService() {
                 // 唯一正确恢复是按 speak error 销毁重建 TTS 客户端
                 // （handleSpeakError retryWithReinit），重建后引擎已热，当前段重试成功。
                 val result = tts.runCatching {
-                    speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                    speak(text, TextToSpeech.QUEUE_FLUSH, ttsSpeakParams, utteranceId)
                 }.getOrElse {
                     AppLog.put(
                         "[朗读] 引擎speak异常，重建TTS客户端重试\n${it.localizedMessage}",
@@ -1086,7 +1096,7 @@ class TTSReadAloudService : BaseReadAloudService() {
                 return
             }
             val result = tts.runCatching {
-                speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId(index))
+                speak(text, TextToSpeech.QUEUE_ADD, ttsSpeakParams, utteranceId(index))
             }.getOrElse {
                 AppLog.put("tts preload error\n${it.localizedMessage}", it)
                 TextToSpeech.ERROR
