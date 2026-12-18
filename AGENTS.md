@@ -408,6 +408,7 @@ uiautomator2 / ADB
   - **回归锁**：`ReadAloudSystemTtsParamsGuardTest` 2 项（speak 两处传 `ttsSpeakParams` + 音量 1.0；初始化 `setPitch(1f)`、`setVoice(defaultVoice)`；无 null 参数回退）。
   - **单测**：`testAppReleaseUnitTest` **404 项 / 10 失败 / 1 跳过**（失败集同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1；新增测试 2 项全过）。
   - **模拟器实测（`emulator-5554` Android 14，10147→10148 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 新装 10148）**：打开《星际：从清洁工开始》第 1 章点击朗读，`onStart nowSpeak:25/26`、预测换页、暂停/继续均正常；`logcat -b crash` 本应用 0 条，未见 `set default tts voice failed`；MultiTTS 16k 语音轨出音。⚠️ 未在平板/手机真机实测听感。
+  - **平板覆盖（2026-12-18）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版）10147→10148 覆盖成功，`versionCode=10148`、`versionName=3.26.121816c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条；听感待作者实测。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `70335ef922fbad4b888daaef4a328692`）+ `legado_sk_3.26.121816c_10148_arm64-v8a.apk`（36,284,645 B）+ `…_（共存版）.apk`（36,284,489 B，md5 `77bc4aad4709f6cf0c900928cadb4504`）；aapt/apksigner 两包均 10148 / `3.26.121816c` / 阅读SK / arm64-v8a，签名 exit 0。
   - **发布准备**：当前未发布、未推送；`release/` 中 10145/10146/10147 旧包暂保留待确认。
 - ✅ **10147（`3.26.121811c`）—— 历史交付（被 10148 取代，未发布）**（听书通知改回系统媒体卡片 + 进度条/封面动态压暗）：
