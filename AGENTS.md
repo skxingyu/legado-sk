@@ -398,11 +398,20 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10147` 递增**。
+> **下一次交付 versionCode 从 `10148` 递增**。
 
 ---
 
-- ✅ **10146（`3.26.121613c`）—— 当前交付，未发布**（听书通知改自定义卡片 + 进度条，解决亮色封面白字看不清）：
+- ✅ **10147（`3.26.121811c`）—— 当前交付，未发布**（听书通知改回系统媒体卡片 + 进度条/封面动态压暗）：
+  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `8aaa90f2`（系统媒体卡片/进度/封面压暗）+ `510ce0a6`（压暗阈值 60）。
+  - **目标/取舍**：10146 自绘卡片在 Android 12+ 会带系统标题行（「阅读SK · 朗读 · 现在」+ 折叠箭头，无法隐藏）；按作者要求改为音乐 App 同款系统媒体卡片（`NotificationCompat.MediaStyle` + `MediaSessionCompat`），无标题行、整卡封面背景、进度条可拖动。
+  - **封面可读性**：`readaloud/ReadAloudNotificationHelper.kt` 先把封面按平均亮度压暗到 ≤60/255（`MAX_ARTWORK_LUMA=60`，暗色封面保持原样）并限尺寸 320px，再作为 `METADATA_KEY_ART` / `setLargeIcon` 交给系统；系统媒体卡片文字固定白色，亮/暗模式下均保证深色背景+白字对比度。
+  - **进度**：`METADATA_KEY_DURATION` + `PlaybackState` position 驱动系统进度条（`upMediaSessionPlaybackState` 用 `notificationPositionMs`）；TTS 用 `readAloudTtsProgressTimeline` 按朗读单元字符比例与语速倍率（120 字/分 × 语速）估算时间轴（系统只显示 mm:ss），拖动由 `MediaSessionCompat.Callback.onSeekTo` → `readAloudTtsSeekIndex` 反查段落后 `seekToReadAloudProgress(syncView=true)`；书源音频用真实毫秒（500ms 节流 `publishMediaProgress`）。进度更新只改 MediaSession 状态，不重建通知。
+  - **回归锁**：`ReadAloudNotificationCardTest` 7 项（浅色封面压暗亮度 ≤61、暗色封面不变、TTS 字符比例时间轴、拖动反查与边界、空列表）；全量单测 **402 项 / 10 失败 / 1 跳过**（同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1）。
+  - **模拟器实测（`emulator-5554` Android 14，10146→10147 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 同装 10147）**：系统媒体卡片无系统标题行、整卡封面背景；浅色封面在亮色/暗色模式下均压暗为深色底+白字可读（`test-records/verify-10147/preview_light2.png` / `preview_dark2.png`）；暂停/继续、上一章/下一章、点卡片进听书页可用；拖动进度条实测跳到第 52 段（`Read aloud seek: paragraph=52`）；`logcat -b crash` 本应用 0 条。⚠️ 未测锁屏展示（模拟器无锁屏）与 HyperOS 真机实际渲染；Android 14 原生媒体卡底部不显示时间文字（HyperOS 样式以真机为准）。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `6b90c46aca53d9ab346e51f05a42ed78`）+ `legado_sk_3.26.121811c_10147_arm64-v8a.apk`（36,284,206 B）+ `…_（共存版）.apk`（36,283,763 B，md5 `042d0a26b99f746a05a3a084b730b551`）；aapt/apksigner 两包均 10147 / `3.26.121811c` / 阅读SK / arm64-v8a，签名 exit 0。
+  - **发布准备**：发布说明草稿 `companion/发布说明-10147.md`（含检查清单）；当前未发布、未推送。`release/` 中 10146/10145 旧包暂保留待确认。测试手机/平板本次未连接（平板 adb unauthorized），10147 尚未装真机。
+- ✅ **10146（`3.26.121613c`）—— 历史交付（被 10147 取代，未发布）**（听书通知改自定义卡片 + 进度条，解决亮色封面白字看不清）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `23d8e7c0`（通知卡片/进度/配色）+ `3878bd82`（系统 colorized 深色背景）。
   - **根因**：听书通知原来是系统 `MediaStyle` 卡片，`METADATA_KEY_ART=封面` 让 SystemUI 用封面做背景；浅色封面会生成浅底而系统仍用白字（平板实拍确认）→ 看不清。且 `METADATA_KEY_DURATION` 被注释、`PlaybackState.setState` 位置传的是段号，进度条不出现。
   - **修法**：`BaseReadAloudService.createNotification()` 改为自绘 RemoteViews（`notification_read_aloud_expanded/collapsed.xml`，不设 MediaStyle），保留 MediaSession 供蓝牙/媒体键；封面取主色后压暗到固定亮度阈值（`readaloud/ReadAloudNotificationHelper.kt`，`MAX_CARD_LUMA=60`）+ 固定白字 + 系统 colorized 深色底，任意封面都保证对比度；卡片按钮为定时/上一章/暂停继续/下一章，点卡片进 `AudioPlayActivity`；进度条复用 `ReadAloudProgress`（TTS 显示「段 x / 共 y 段」，书源音频显示 mm:ss），`publishParagraphProgress`/`publishTimeProgress` 触发节流刷新 RemoteViews（TTS 300ms / 音频 1000ms），不重发 MediaMetadata。
@@ -424,16 +433,6 @@ uiautomator2 / ADB
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `daf016925e2552d7a8eaed19562e67b5`）+ `legado_sk_3.26.120714c_10145_arm64-v8a.apk`（36,280,894 B）+ `…_（共存版）.apk`（36,280,762 B，md5 `65c643edcf048d7c3b7e361a5a911fc0`）。aapt 确认 `io.legado.app.c` / `io.legado.app.sk2` + 10145 + 中文名「阅读SK」，apksigner 两者均 0。`release/` 只留本版（10139/10141 的包已删，均从未发布 Release）。
   - **单测**：`testAppReleaseUnitTest` **395 项 / 10 失败 / 0 跳过**，失败集与 10141 一致（`CacheTaskStoreTest` 9 + `ReadBookConfigTest.sanitize_clampsUnsafeLineSpacing`），无新增；新增 `ReadAloudStartLayoutWaitGuardTest` 3 项。⚠️ 超时 toast 的界面显示未截图（日志已确认触发）。
   - ⚠️ **调试副产物**：13:33:22 平板在断网状态下出现一次 `Fatal signal 11 (SIGSEGV) in Jit thread pool` 进程崩溃（ART JIT 线程，非本版改动路径），崩溃发生在 `startForegroundService` 之后，导致那一次朗读未启动；复测未再出现。如再遇到需单独抓 tombstone。
-- ✅ **10141（`3.26.112749c`）—— 历史交付，未发布**（修「内置语音包引擎选音色不生效/豆包只有一个默认音色」）：
-  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `27bbd9f3`（池各自记引擎）、`f6609f3f`（改完立即刷新路由）。
-  - **根因**：`AiMultiVoiceDialog.pickPoolSpeaker` 选「内置语音包引擎」时**只写旧键**（`aiNarratorSpeakerId` 等），不清 NG 键；而 `ReadAloudTtsRouter.resolveGlobalBinding` 只要 `engineId` 非空就完全忽略旧键 → 平板（旁白=Next Edge TTS）选内置目录任何音色都毫无反应；豆包音色只能读旧键，于是永远停在默认音色。模拟器上那些 NG 键为空，故复现不了。
-  - **修法**：①引擎与音色**成对写入本池**（内置目录也写 `engineId`，仍保留旧键供豆包等插件读取）；②对白男/女各记自己的引擎（`PreferKey.dialogueMaleTtsEngineId`/`dialogueFemaleTtsEngineId`，空则回落旧的共享 `multiRoleTtsEngineId`），否则选内置目录会把另一池的脚本引擎顶掉；③改完 `ReadAloud.refreshTtsRoute()` 立即生效，不用重开朗读。
-  - **回归锁**：`app/src/test/java/io/legado/app/help/tts/GlobalPoolEngineResolutionTest.kt` 4 项（池引擎压过共享引擎、内置目录压过残留脚本引擎、空白回落、禁用引擎不入池）。
-  - **平板实测（`HA1KAPWG`，10139→10141，`firstInstallTime` 仍 `2026-10-30 14:00:50`）**：旁白=Next Edge TTS·云喆_繁 时选「内置语音包引擎·阳光甜妹」→ 值立即变更（旧版不变）；对白男改内置目录音色后**对白女仍保持 Next Edge TTS·云扬**；作者随后自行试选确认「可以自由选择了」。`crash` buffer 本应用 0 条。
-  - **产物**：`release/legado-sk-arm64-v8a.apk` + `legado_sk_3.26.112749c_10141_arm64-v8a.apk`（36,278,602 B）。✅**共存版本次未编**（作者要求收尾）；10139 的两个包仍留在 `release/`（从未发布 Release，删除不可恢复，等作者决定）。
-  - **手机 `72a2b362`（作者要求装真机待用）**：只装正式版、无 sk2；10129→10141 覆盖安装成功，`versionCode=10141`、`lastUpdateTime=2026-11-27 15:06:24`、`firstInstallTime=2026-10-30 17:34:58` **未变**，`crash` buffer 本应用 0 条。按惯例手机只装包、不翻界面验证，由作者实机使用后再决定发布或调整。
-  - **未跑**：全量单测（只跑了新增 4 项）、模拟器回归、真机听感（豆包换音色后的实际发声由作者听感确认）。
-
 ### 7.1 环境快照（已逐项核对）
 
 | 项 | 值 |
