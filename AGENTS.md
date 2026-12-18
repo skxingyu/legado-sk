@@ -398,11 +398,19 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10148` 递增**。
+> **下一次交付 versionCode 从 `10149` 递增**。
 
 ---
 
-- ✅ **10147（`3.26.121811c`）—— 当前交付，未发布**（听书通知改回系统媒体卡片 + 进度条/封面动态压暗）：
+- ✅ **10148（`3.26.121816c`）—— 当前交付，未发布**（系统 TTS 朗读参数对齐 MoRead）：
+  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `36cc93f3`（朗读参数 + 回归锁）。
+  - **目标/取舍**：作者反馈平板/手机系统 TTS（MultiTTS 度小贤）不如 LDPlayer 里 MoRead 音量足、音质干净；对比 MoRead 源码后按作者确认全部对齐三处：`TTSReadAloudService` 的 `speak()` 传 `KEY_PARAM_VOLUME=1.0`（`ttsSpeakParams`）、初始化 `setPitch(1f)`、未记住音色时 `setVoice(defaultVoice)`；不新增音色选择入口。
+  - **回归锁**：`ReadAloudSystemTtsParamsGuardTest` 2 项（speak 两处传 `ttsSpeakParams` + 音量 1.0；初始化 `setPitch(1f)`、`setVoice(defaultVoice)`；无 null 参数回退）。
+  - **单测**：`testAppReleaseUnitTest` **404 项 / 10 失败 / 1 跳过**（失败集同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1；新增测试 2 项全过）。
+  - **模拟器实测（`emulator-5554` Android 14，10147→10148 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 新装 10148）**：打开《星际：从清洁工开始》第 1 章点击朗读，`onStart nowSpeak:25/26`、预测换页、暂停/继续均正常；`logcat -b crash` 本应用 0 条，未见 `set default tts voice failed`；MultiTTS 16k 语音轨出音。⚠️ 未在平板/手机真机实测听感。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `70335ef922fbad4b888daaef4a328692`）+ `legado_sk_3.26.121816c_10148_arm64-v8a.apk`（36,284,645 B）+ `…_（共存版）.apk`（36,284,489 B，md5 `77bc4aad4709f6cf0c900928cadb4504`）；aapt/apksigner 两包均 10148 / `3.26.121816c` / 阅读SK / arm64-v8a，签名 exit 0。
+  - **发布准备**：当前未发布、未推送；`release/` 中 10145/10146/10147 旧包暂保留待确认。
+- ✅ **10147（`3.26.121811c`）—— 历史交付（被 10148 取代，未发布）**（听书通知改回系统媒体卡片 + 进度条/封面动态压暗）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `8aaa90f2`（系统媒体卡片/进度/封面压暗）+ `510ce0a6`（压暗阈值 60）。
   - **目标/取舍**：10146 自绘卡片在 Android 12+ 会带系统标题行（「阅读SK · 朗读 · 现在」+ 折叠箭头，无法隐藏）；按作者要求改为音乐 App 同款系统媒体卡片（`NotificationCompat.MediaStyle` + `MediaSessionCompat`），无标题行、整卡封面背景、进度条可拖动。
   - **封面可读性**：`readaloud/ReadAloudNotificationHelper.kt` 先把封面按平均亮度压暗到 ≤60/255（`MAX_ARTWORK_LUMA=60`，暗色封面保持原样）并限尺寸 320px，再作为 `METADATA_KEY_ART` / `setLargeIcon` 交给系统；系统媒体卡片文字固定白色，亮/暗模式下均保证深色背景+白字对比度。
@@ -412,7 +420,7 @@ uiautomator2 / ADB
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `6b90c46aca53d9ab346e51f05a42ed78`）+ `legado_sk_3.26.121811c_10147_arm64-v8a.apk`（36,284,206 B）+ `…_（共存版）.apk`（36,283,763 B，md5 `042d0a26b99f746a05a3a084b730b551`）；aapt/apksigner 两包均 10147 / `3.26.121811c` / 阅读SK / arm64-v8a，签名 exit 0。
   - **发布准备**：发布说明草稿 `companion/发布说明-10147.md`（含检查清单）；当前未发布、未推送。`release/` 中 10146/10145 旧包暂保留待确认。
   - **平板覆盖（2026-12-18）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版）10146→10147 覆盖成功，`versionCode=10147`、`versionName=3.26.121811c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条。测试手机本次未连接，10147 尚未装手机。
-- ✅ **10146（`3.26.121613c`）—— 历史交付（被 10147 取代，未发布）**（听书通知改自定义卡片 + 进度条，解决亮色封面白字看不清）：
+- ✅ **10146（`3.26.121613c`）—— 历史交付（被 10148 取代，未发布）**（听书通知改自定义卡片 + 进度条，解决亮色封面白字看不清）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `23d8e7c0`（通知卡片/进度/配色）+ `3878bd82`（系统 colorized 深色背景）。
   - **根因**：听书通知原来是系统 `MediaStyle` 卡片，`METADATA_KEY_ART=封面` 让 SystemUI 用封面做背景；浅色封面会生成浅底而系统仍用白字（平板实拍确认）→ 看不清。且 `METADATA_KEY_DURATION` 被注释、`PlaybackState.setState` 位置传的是段号，进度条不出现。
   - **修法**：`BaseReadAloudService.createNotification()` 改为自绘 RemoteViews（`notification_read_aloud_expanded/collapsed.xml`，不设 MediaStyle），保留 MediaSession 供蓝牙/媒体键；封面取主色后压暗到固定亮度阈值（`readaloud/ReadAloudNotificationHelper.kt`，`MAX_CARD_LUMA=60`）+ 固定白字 + 系统 colorized 深色底，任意封面都保证对比度；卡片按钮为定时/上一章/暂停继续/下一章，点卡片进 `AudioPlayActivity`；进度条复用 `ReadAloudProgress`（TTS 显示「段 x / 共 y 段」，书源音频显示 mm:ss），`publishParagraphProgress`/`publishTimeProgress` 触发节流刷新 RemoteViews（TTS 300ms / 音频 1000ms），不重发 MediaMetadata。
@@ -423,17 +431,6 @@ uiautomator2 / ADB
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `8a6e22311a4d2bb57f6fad9aafa4802a`）+ `legado_sk_3.26.121613c_10146_arm64-v8a.apk`（36,290,039 B）+ `…_（共存版）.apk`（36,289,759 B，md5 `6e9e34f6aa38f407a513ac95e9bdd6a3`）。aapt/apksigner：两个包均为 10146 / `3.26.121613c` / 阅读SK / arm64-v8a，签名 exit 0。⚠️ `release/` 中 10145 的两个旧包**暂保留**（从未发布 Release，按规矩删除前待作者确认）。
   - **测试手机覆盖（2026-12-16）**：`Q8YTYDBUSK6XOBPJ`（22041211AC / rubens / Android 14，只装正式版）10127→10146 覆盖成功，`versionCode=10146`、`versionName=3.26.121613c`、`firstInstallTime` 仍 `2026-10-30 17:31:43`、`crash` buffer 本应用 0 条；按作者要求留作实际使用，**再决定是否发布**。
   - **发布准备**：发布说明草稿已备 `companion/发布说明-10146.md`（含发布前检查清单；当前未发布、未推送）。
-- ✅ **10145（`3.26.120714c`）—— 历史交付，未发布**（修「点击朗读有时没反应，要多点几次才行」）：
-  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `1a075f9e`（修复 + 回归锁）。
-  - **复现（平板 `HA1KAPWG`，10141）**：阅读页连点菜单「朗读」5 次，日志只有 `[朗读] 从本页读` / `[朗读] 双击换段`，**无服务启动、无面板、无声、无 toast**；切章后立刻成功。
-  - **根因**：`ReadBook.readAloud()` 在 `curTextChapter.isCompleted == false` 时**静默 return**。`ReadBook.contentLoadFinish` 的 0 分支先把 `curTextChapter` 换成新实例（`isCompleted=false`，排版含章节配图下载），排版完成前点朗读就被丢弃；窗口实测 0.1~3.8 秒（配图/网络慢时更长），故表现为「随机、多点几次才行」。
-  - **修法**：①`readAloud()` 返回 `Boolean`，未就绪明确 `return false`；②`ReadBookActivity.setAloudStart` 接住 false → `armPendingReadAloudStart(position)` 记住起点；③`contentLoadFinish`（同章排版完成）重放；等待期间已切章则丢弃并 `cancelPositionSwitch()`（不把视角拉回旧章）；④10 秒超时 toast「章节排版未完成，请稍后重试」并清 pending；⑤`onDestroy` 清理；⑥补 4 条诊断日志（`readAloud 请求` 状态快照、`章节实例替换` / `章节排版完成` / `章节排版取消`）。
-  - **回归锁**：`ReadAloudStartLayoutWaitGuardTest` 3 项（`if (!started)` 改 `if (false)` 实测 1/3 RED）。
-  - **平板实测（`HA1KAPWG`，10141→10143/10144/10145 覆盖，`firstInstallTime` 仍 `2026-10-30 14:00:50`）**：真实命中第 553 章 `completed:false` → 「章节未排版完成，推迟启动」→ 1.4 秒后「章节排版完成」→ 同一毫秒自动重放 `readAloud 请求 completed:true` → `onStartCommand act=play` → `状态事件:1 isRun:true`，无需再点。超时路径实测 10.0 秒输出「等待章节排版超时，放弃启动」。正常朗读（`completed:true`）仍立即启动。
-  - **手机 `72a2b362`（只装正式版、无 sk2）**：10141→10145 覆盖安装成功，`versionCode=10145`、`versionName=3.26.120714c`、`lastUpdateTime=2026-12-07 14:02:30`、`firstInstallTime=2026-10-30 17:34:58` **未变**，`crash` buffer 本应用 0 条。按惯例手机只装包、不翻界面验证，**等作者实际使用反馈**。
-  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `daf016925e2552d7a8eaed19562e67b5`）+ `legado_sk_3.26.120714c_10145_arm64-v8a.apk`（36,280,894 B）+ `…_（共存版）.apk`（36,280,762 B，md5 `65c643edcf048d7c3b7e361a5a911fc0`）。aapt 确认 `io.legado.app.c` / `io.legado.app.sk2` + 10145 + 中文名「阅读SK」，apksigner 两者均 0。`release/` 只留本版（10139/10141 的包已删，均从未发布 Release）。
-  - **单测**：`testAppReleaseUnitTest` **395 项 / 10 失败 / 0 跳过**，失败集与 10141 一致（`CacheTaskStoreTest` 9 + `ReadBookConfigTest.sanitize_clampsUnsafeLineSpacing`），无新增；新增 `ReadAloudStartLayoutWaitGuardTest` 3 项。⚠️ 超时 toast 的界面显示未截图（日志已确认触发）。
-  - ⚠️ **调试副产物**：13:33:22 平板在断网状态下出现一次 `Fatal signal 11 (SIGSEGV) in Jit thread pool` 进程崩溃（ART JIT 线程，非本版改动路径），崩溃发生在 `startForegroundService` 之后，导致那一次朗读未启动；复测未再出现。如再遇到需单独抓 tombstone。
 ### 7.1 环境快照（已逐项核对）
 
 | 项 | 值 |
