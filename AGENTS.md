@@ -410,7 +410,8 @@ uiautomator2 / ADB
   - **回归锁**：`ReadAloudNotificationCardTest` 7 项（浅色封面压暗亮度 ≤61、暗色封面不变、TTS 字符比例时间轴、拖动反查与边界、空列表）；全量单测 **402 项 / 10 失败 / 1 跳过**（同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1）。
   - **模拟器实测（`emulator-5554` Android 14，10146→10147 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 同装 10147）**：系统媒体卡片无系统标题行、整卡封面背景；浅色封面在亮色/暗色模式下均压暗为深色底+白字可读（`test-records/verify-10147/preview_light2.png` / `preview_dark2.png`）；暂停/继续、上一章/下一章、点卡片进听书页可用；拖动进度条实测跳到第 52 段（`Read aloud seek: paragraph=52`）；`logcat -b crash` 本应用 0 条。⚠️ 未测锁屏展示（模拟器无锁屏）与 HyperOS 真机实际渲染；Android 14 原生媒体卡底部不显示时间文字（HyperOS 样式以真机为准）。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `6b90c46aca53d9ab346e51f05a42ed78`）+ `legado_sk_3.26.121811c_10147_arm64-v8a.apk`（36,284,206 B）+ `…_（共存版）.apk`（36,283,763 B，md5 `042d0a26b99f746a05a3a084b730b551`）；aapt/apksigner 两包均 10147 / `3.26.121811c` / 阅读SK / arm64-v8a，签名 exit 0。
-  - **发布准备**：发布说明草稿 `companion/发布说明-10147.md`（含检查清单）；当前未发布、未推送。`release/` 中 10146/10145 旧包暂保留待确认。测试手机/平板本次未连接（平板 adb unauthorized），10147 尚未装真机。
+  - **发布准备**：发布说明草稿 `companion/发布说明-10147.md`（含检查清单）；当前未发布、未推送。`release/` 中 10146/10145 旧包暂保留待确认。
+  - **平板覆盖（2026-12-18）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版）10146→10147 覆盖成功，`versionCode=10147`、`versionName=3.26.121811c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条。测试手机本次未连接，10147 尚未装手机。
 - ✅ **10146（`3.26.121613c`）—— 历史交付（被 10147 取代，未发布）**（听书通知改自定义卡片 + 进度条，解决亮色封面白字看不清）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `23d8e7c0`（通知卡片/进度/配色）+ `3878bd82`（系统 colorized 深色背景）。
   - **根因**：听书通知原来是系统 `MediaStyle` 卡片，`METADATA_KEY_ART=封面` 让 SystemUI 用封面做背景；浅色封面会生成浅底而系统仍用白字（平板实拍确认）→ 看不清。且 `METADATA_KEY_DURATION` 被注释、`PlaybackState.setState` 位置传的是段号，进度条不出现。
