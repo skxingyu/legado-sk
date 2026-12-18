@@ -21,7 +21,7 @@ class ReadAloudNotificationCardTest {
             val scale = readAloudArtworkLumaScale(coverRgb)
             assertTrue(
                 "浅色封面必须压暗：cover=${Integer.toHexString(coverRgb)} scale=$scale",
-                luma(coverRgb) * scale <= 73f,
+                luma(coverRgb) * scale <= 61f,
             )
         }
     }
@@ -30,7 +30,7 @@ class ReadAloudNotificationCardTest {
     fun darkCoverArtworkKeepsOriginalBrightness() {
         val dark = 0xFF402020.toInt()
         assertEquals(1f, readAloudArtworkLumaScale(dark))
-        assertTrue(luma(dark) * readAloudArtworkLumaScale(dark) < 73f)
+        assertTrue(luma(dark) * readAloudArtworkLumaScale(dark) < 61f)
     }
 
     @Test

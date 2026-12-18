@@ -13,7 +13,7 @@ import android.graphics.Rect
  * 系统媒体卡片会用封面位图生成整卡背景；浅色封面的白字会看不清，
  * 故先把封面亮度压到阈值以内再交给系统（缩略图/背景都会随之变暗一点）。
  */
-private const val MAX_ARTWORK_LUMA = 72f
+private const val MAX_ARTWORK_LUMA = 60f
 private const val MAX_ARTWORK_DIMENSION = 320
 
 internal const val READ_ALOUD_TTS_BASE_CHARS_PER_MINUTE = 120f
