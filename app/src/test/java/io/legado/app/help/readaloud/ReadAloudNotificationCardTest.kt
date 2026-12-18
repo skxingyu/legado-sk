@@ -1,6 +1,5 @@
 package io.legado.app.help.readaloud
 
-import io.legado.app.service.ReadAloudProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -15,53 +14,59 @@ class ReadAloudNotificationCardTest {
         return 0.299f * r + 0.587f * g + 0.114f * b
     }
 
-    /** 浅色/白色封面必须被压暗到能承载白色文字（旧通知的毛病就是白底白字看不清）。 */
+    /** 浅色/白色封面必须压暗到能承载白色文字（旧系统媒体卡片白底白字看不清）。 */
     @Test
-    fun lightCoverIsDarkenedForReadableWhiteText() {
-        val colors = listOf(0xFFFFFFFF.toInt(), 0xFFF5F5F5.toInt(), 0xFFE0D8B0.toInt())
-        colors.forEach { cover ->
-            val card = readAloudNotificationCardColor(cover)
-            assertTrue("浅色封面必须压暗：cover=${Integer.toHexString(cover)} card=${Integer.toHexString(card)}", luma(card) <= 60f)
-            val bottom = readAloudNotificationCardBottomColor(card)
-            assertTrue("渐变底部不得比顶部更亮", luma(bottom) <= luma(card))
+    fun lightCoverArtworkIsDarkened() {
+        listOf(0xFFFFFFFF.toInt(), 0xFFF5F5F5.toInt(), 0xFFE0D8B0.toInt()).forEach { coverRgb ->
+            val scale = readAloudArtworkLumaScale(coverRgb)
+            assertTrue(
+                "浅色封面必须压暗：cover=${Integer.toHexString(coverRgb)} scale=$scale",
+                luma(coverRgb) * scale <= 73f,
+            )
         }
     }
 
     @Test
-    fun darkCoverStaysDarkAndKeepsTone() {
-        val card = readAloudNotificationCardColor(0xFF6B1E1E.toInt())
-        assertTrue(luma(card) <= 60f)
-        val r = (card ushr 16) and 0xFF
-        val g = (card ushr 8) and 0xFF
-        assertTrue("暗红封面应保留红色倾向", r > g)
+    fun darkCoverArtworkKeepsOriginalBrightness() {
+        val dark = 0xFF402020.toInt()
+        assertEquals(1f, readAloudArtworkLumaScale(dark))
+        assertTrue(luma(dark) * readAloudArtworkLumaScale(dark) < 73f)
     }
 
     @Test
-    fun paragraphProgressMapsToParagraphIndex() {
-        val span = readAloudNotificationProgressSpan(
-            ReadAloudProgress(1, position = 5, total = 20, kind = ReadAloudProgress.Kind.PARAGRAPH)
-        )
-        assertEquals(ReadAloudNotificationProgress(max = 19, progress = 5), span)
+    fun ttsTimelineUsesCharacterProportions() {
+        val units = listOf("aaaa", "bbbb", "cc")
+        val timeline = readAloudTtsProgressTimeline(units, index = 1, charsPerMinute = 120f)
+        // 10 字 / 120字每分钟 = 5 秒；第 2 段前已读 4 字 = 40%
+        assertEquals(5_000L, timeline!!.durationMs)
+        assertEquals(2_000L, timeline.positionMs)
     }
 
     @Test
-    fun singleParagraphProgressIsFull() {
-        val span = readAloudNotificationProgressSpan(
-            ReadAloudProgress(1, position = 0, total = 1, kind = ReadAloudProgress.Kind.PARAGRAPH)
-        )
-        assertEquals(ReadAloudNotificationProgress(max = 1, progress = 1), span)
+    fun ttsTimelineFirstUnitStartsAtZero() {
+        val timeline = readAloudTtsProgressTimeline(listOf("abc", "def"), index = 0, charsPerMinute = 120f)
+        assertEquals(0L, timeline!!.positionMs)
+        assertTrue(timeline.durationMs >= 1_000L)
     }
 
     @Test
-    fun timeProgressUsesMilliseconds() {
-        val span = readAloudNotificationProgressSpan(
-            ReadAloudProgress(1, position = 1200, total = 5000, kind = ReadAloudProgress.Kind.TIME)
-        )
-        assertEquals(ReadAloudNotificationProgress(max = 5000, progress = 1200), span)
+    fun ttsTimelineEmptyUnitsReturnsNull() {
+        assertNull(readAloudTtsProgressTimeline(emptyList(), index = 0, charsPerMinute = 120f))
     }
 
     @Test
-    fun nullProgressReturnsNull() {
-        assertNull(readAloudNotificationProgressSpan(null))
+    fun ttsSeekMapsTimeBackToUnitByCharacterRatio() {
+        val units = listOf("aaaa", "bbbb", "cc")
+        assertEquals(0, readAloudTtsSeekIndex(units, positionMs = 0L, durationMs = 5_000L))
+        assertEquals(1, readAloudTtsSeekIndex(units, positionMs = 2_000L, durationMs = 5_000L))
+        assertEquals(2, readAloudTtsSeekIndex(units, positionMs = 4_000L, durationMs = 5_000L))
+        assertEquals(2, readAloudTtsSeekIndex(units, positionMs = 5_000L, durationMs = 5_000L))
+    }
+
+    @Test
+    fun ttsSeekClampsOutOfRangeTime() {
+        val units = listOf("a", "b", "c")
+        assertEquals(0, readAloudTtsSeekIndex(units, positionMs = -50L, durationMs = 3_000L))
+        assertEquals(2, readAloudTtsSeekIndex(units, positionMs = 9_999L, durationMs = 3_000L))
     }
 }

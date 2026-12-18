@@ -394,7 +394,12 @@ class SourceAudioReadAloudService : BaseReadAloudService(), Player.Listener {
                 kind = ReadAloudProgress.Kind.TIME,
             )
         )
-        upReadAloudProgressNotification(1000L)
+        publishMediaProgress(
+            durationMs = duration,
+            positionMs = position.toLong(),
+            chapterIndex = chapterIndex,
+            minIntervalMs = 500L,
+        )
     }
 
     private fun syncTextPosition(position: Int, syncView: Boolean = false) {

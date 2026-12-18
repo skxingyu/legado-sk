@@ -42,7 +42,6 @@ import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.annotation.CallSuper
 import androidx.core.app.NotificationCompat
@@ -65,12 +64,11 @@ import io.legado.app.help.bgm.BgmPlaybackController
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.glide.ImageLoader
-import io.legado.app.help.readaloud.readAloudNotificationAverageColor
-import io.legado.app.help.readaloud.readAloudNotificationCardBackground
-import io.legado.app.help.readaloud.readAloudNotificationCardBottomColor
-import io.legado.app.help.readaloud.readAloudNotificationCardColor
-import io.legado.app.help.readaloud.readAloudNotificationCoverThumbnail
-import io.legado.app.help.readaloud.readAloudNotificationProgressSpan
+import io.legado.app.help.readaloud.READ_ALOUD_TTS_BASE_CHARS_PER_MINUTE
+import io.legado.app.help.readaloud.readAloudNotificationArtwork
+import io.legado.app.help.readaloud.readAloudTtsProgressTimeline
+import io.legado.app.help.readaloud.readAloudTtsSeekIndex
+import io.legado.app.help.tts.TtsSpeedPolicy
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.model.ReadAloud
@@ -92,7 +90,6 @@ import io.legado.app.utils.observeEvent
 import io.legado.app.utils.observeSharedPreferences
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefInt
-import io.legado.app.utils.toDurationTime
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
@@ -264,14 +261,13 @@ abstract class BaseReadAloudService : BaseService(),
     private var upNotificationJob: Coroutine<*>? = null
     private var cover: Bitmap =
         BitmapFactory.decodeResource(appCtx.resources, R.drawable.icon_read_book)
-    private var notificationCardCover: Bitmap? = null
-    private var notificationCardBgCollapsed: Bitmap? = null
-    private var notificationCardBgExpanded: Bitmap? = null
-    private var notificationCardTopColor: Int = 0xFF2A2320.toInt()
-    private var notificationCoverSmall: Bitmap? = null
-    private var notificationCoverLarge: Bitmap? = null
+    private var notificationArtwork: Bitmap? = null
+    private var notificationArtworkCover: Bitmap? = null
+    private var notificationDurationMs: Long = 0L
+    private var notificationPositionMs: Long = 0L
+    private var notificationChapterIndex: Int = -1
     @Volatile
-    private var lastProgressNotifyAt = 0L
+    private var lastMediaProgressUpdateAt = 0L
     private var floatingWindowManager: WindowManager? = null
     private var floatingParams: WindowManager.LayoutParams? = null
     private var floatingView: View? = null
@@ -1482,7 +1478,63 @@ abstract class BaseReadAloudService : BaseService(),
                 kind = ReadAloudProgress.Kind.PARAGRAPH,
             )
         )
-        upReadAloudProgressNotification(300L)
+        val charsPerMinute = READ_ALOUD_TTS_BASE_CHARS_PER_MINUTE *
+            TtsSpeedPolicy.playbackRate(AppConfig.speechRatePlay)
+        val timeline = readAloudTtsProgressTimeline(contentList, nowSpeak, charsPerMinute)
+        if (timeline != null) {
+            publishMediaProgress(
+                durationMs = timeline.durationMs,
+                positionMs = timeline.positionMs,
+                chapterIndex = chapter.chapter.index,
+            )
+        }
+    }
+
+    /**
+     * 更新系统媒体通知/锁屏进度（只改 MediaSession 状态与时长，不重建通知）。
+     * 系统媒体进度条由 SystemUI 依据 PlaybackState + METADATA_KEY_DURATION 自行绘制与推进。
+     */
+    protected fun publishMediaProgress(
+        durationMs: Long,
+        positionMs: Long,
+        chapterIndex: Int,
+        minIntervalMs: Long = 0L,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        if (minIntervalMs > 0L && now - lastMediaProgressUpdateAt < minIntervalMs) return
+        lastMediaProgressUpdateAt = now
+        val durationChanged = durationMs != notificationDurationMs ||
+            chapterIndex != notificationChapterIndex
+        notificationDurationMs = durationMs
+        notificationPositionMs = positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L))
+        notificationChapterIndex = chapterIndex
+        if (durationChanged) {
+            upMediaMetadata()
+        }
+        upMediaSessionPlaybackState(
+            if (pause) PlaybackStateCompat.STATE_PAUSED else PlaybackStateCompat.STATE_PLAYING
+        )
+    }
+
+    private fun seekFromMediaSession(positionMs: Long) {
+        val progress = readAloudProgress ?: return
+        when (progress.kind) {
+            ReadAloudProgress.Kind.TIME -> seekToReadAloudProgress(
+                progress.chapterIndex,
+                positionMs.coerceIn(0L, progress.total.toLong()).toInt(),
+                syncView = true,
+            )
+            ReadAloudProgress.Kind.PARAGRAPH -> {
+                val duration = notificationDurationMs
+                if (duration <= 0L) return
+                val index = readAloudTtsSeekIndex(
+                    contentList,
+                    positionMs.coerceIn(0L, duration),
+                    duration,
+                )
+                seekToReadAloudProgress(progress.chapterIndex, index, syncView = true)
+            }
+        }
     }
 
     protected open fun seekToReadAloudProgress(
@@ -1739,7 +1791,7 @@ abstract class BaseReadAloudService : BaseService(),
         mediaSessionCompat.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setActions(MediaHelp.MEDIA_SESSION_ACTIONS)
-                .setState(state, nowSpeak.toLong(), 1f)
+                .setState(state, notificationPositionMs, 1f)
                 // 为系统媒体控件添加定时按钮
                 .addCustomAction(
                     "ACTION_ADD_TIMER",
@@ -1767,6 +1819,10 @@ abstract class BaseReadAloudService : BaseService(),
 
             override fun onPause() {
                 pauseReadAloud()
+            }
+
+            override fun onSeekTo(pos: Long) {
+                seekFromMediaSession(pos)
             }
 
             override fun onSkipToNext() {
@@ -1839,23 +1895,31 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     private fun upMediaMetadata() {
+        ensureNotificationArtwork()
         var nTitle: String = aloudStatusTitle()
         nTitle += ": ${ReadBook.book?.name}"
         // 章节标题可能已随暂停被卸载，回退到书名，避免系统媒体通知出现字面 "null" (issue #3)
         val metadataTitle = currentReadAloudChapterTitle()?.takeIf { it.isNotBlank() }
             ?: ReadBook.book?.name?.takeIf { it.isNotBlank() }
             ?: getString(R.string.read_aloud_s)
-        val metadata = MediaMetadataCompat.Builder()
-            .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, cover)
+        val builder = MediaMetadataCompat.Builder()
+            .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, notificationArtwork)
             .putText(MediaMetadataCompat.METADATA_KEY_TITLE, metadataTitle)
             .putText(MediaMetadataCompat.METADATA_KEY_ARTIST, nTitle)
             .putText(
                 MediaMetadataCompat.METADATA_KEY_ALBUM,
                 ReadBook.book?.author?.takeIf { it.isNotBlank() } ?: ""
             )
-//            .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, nowSpeak.toLong())
-            .build()
-        mediaSessionCompat.setMetadata(metadata)
+        if (notificationDurationMs > 0L) {
+            builder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, notificationDurationMs)
+        }
+        mediaSessionCompat.setMetadata(builder.build())
+    }
+
+    private fun ensureNotificationArtwork() {
+        if (notificationArtworkCover === cover && notificationArtwork != null) return
+        notificationArtwork = readAloudNotificationArtwork(cover)
+        notificationArtworkCover = cover
     }
 
     /**
@@ -1916,181 +1980,74 @@ abstract class BaseReadAloudService : BaseService(),
         }
     }
 
-    /** 进度刷新只需重建通知卡片，不重发 MediaMetadata（避免反复向系统传封面位图）。 */
-    protected fun upReadAloudProgressNotification(minIntervalMs: Long = 500L) {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastProgressNotifyAt < minIntervalMs) return
-        lastProgressNotifyAt = now
-        upNotificationJob = execute {
-            try {
-                val notification = createNotification()
-                notificationManager.notify(NotificationId.ReadAloudService, notification.build())
-            } catch (e: Exception) {
-                AppLog.put("创建朗读通知出错,${e.localizedMessage}", e, true)
-            }
-        }
-    }
-
     private fun createNotification(): NotificationCompat.Builder {
         var nTitle: String = aloudStatusTitle()
         nTitle += ": ${ReadBook.book?.name}"
         var nSubtitle = currentReadAloudChapterTitle()
         if (nSubtitle.isNullOrBlank())
             nSubtitle = getString(R.string.read_aloud_s)
-        ensureNotificationBitmaps()
-        val contentIntent = activityPendingIntent<AudioPlayActivity>("readAloudPlayer") {
-            putExtra("bookUrl", ReadBook.book?.bookUrl)
-            putExtra("readAloudSession", true)
-        }
+        ensureNotificationArtwork()
         val builder = NotificationCompat
             .Builder(this, AppConst.channelIdReadAloud)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setColor(notificationCardTopColor)
-            .setColorized(true)
             .setSmallIcon(R.drawable.ic_status_bar_r)
             .setSubText(getString(R.string.read_aloud))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentTitle(nTitle)
             .setContentText(nSubtitle)
-            .setContentIntent(contentIntent)
+            .setContentIntent(
+                activityPendingIntent<AudioPlayActivity>("readAloudPlayer") {
+                    putExtra("bookUrl", ReadBook.book?.bookUrl)
+                    putExtra("readAloudSession", true)
+                }
+            )
             .setVibrate(null)
             .setSound(null)
             .setLights(0, 0, 0)
-        builder.setCustomContentView(
-            buildReadAloudRemoteViews(
-                R.layout.notification_read_aloud_collapsed,
-                title = nSubtitle,
-                subtitle = nTitle,
-                contentIntent = contentIntent,
-                expanded = false,
-            )
+        builder.setLargeIcon(notificationArtwork)
+        // 按钮定义：上一章、播放、停止、下一章、定时
+        builder.addAction(
+            R.drawable.ic_skip_previous,
+            getString(R.string.previous_chapter),
+            aloudServicePendingIntent(IntentAction.prev)
         )
-        builder.setCustomBigContentView(
-            buildReadAloudRemoteViews(
-                R.layout.notification_read_aloud_expanded,
-                title = nSubtitle,
-                subtitle = nTitle,
-                contentIntent = contentIntent,
-                expanded = true,
+        if (pause) {
+            builder.addAction(
+                R.drawable.ic_play_24dp,
+                getString(R.string.resume),
+                aloudServicePendingIntent(IntentAction.resume)
             )
+        } else {
+            builder.addAction(
+                R.drawable.ic_pause_24dp,
+                getString(R.string.pause),
+                aloudServicePendingIntent(IntentAction.pause)
+            )
+        }
+        builder.addAction(
+            R.drawable.ic_skip_next,
+            getString(R.string.next_chapter),
+            aloudServicePendingIntent(IntentAction.next)
+        )
+        builder.addAction(
+            R.drawable.ic_stop_black_24dp,
+            getString(R.string.stop),
+            aloudServicePendingIntent(IntentAction.stop)
+        )
+        builder.addAction(
+            R.drawable.ic_time_add_24dp,
+            getString(R.string.set_timer),
+            aloudServicePendingIntent(IntentAction.addTimer)
+        )
+        builder.setStyle(
+            androidx.media.app.NotificationCompat.MediaStyle()
+                .setShowActionsInCompactView(0, 1, 2)
+                .setMediaSession(mediaSessionCompat.sessionToken)
         )
         return builder
-    }
-
-    private fun ensureNotificationBitmaps() {
-        if (notificationCardCover === cover) return
-        val average = readAloudNotificationAverageColor(cover) ?: 0xFF2A2320.toInt()
-        val top = readAloudNotificationCardColor(average)
-        val bottom = readAloudNotificationCardBottomColor(top)
-        notificationCardTopColor = top
-        notificationCardBgCollapsed = readAloudNotificationCardBackground(top, bottom, 120, 16, 4f)
-        notificationCardBgExpanded = readAloudNotificationCardBackground(top, bottom, 120, 46, 6f)
-        notificationCoverSmall = readAloudNotificationCoverThumbnail(cover, 72, 18f)
-        notificationCoverLarge = readAloudNotificationCoverThumbnail(cover, 96, 22f)
-        notificationCardCover = cover
-    }
-
-    private fun buildReadAloudRemoteViews(
-        layoutId: Int,
-        title: String,
-        subtitle: String,
-        contentIntent: PendingIntent?,
-        expanded: Boolean,
-    ): RemoteViews {
-        val views = RemoteViews(packageName, layoutId)
-        views.setTextViewText(R.id.tv_notification_title, title)
-        views.setTextViewText(R.id.tv_notification_subtitle, subtitle)
-        views.setImageViewBitmap(
-            R.id.iv_notification_bg,
-            if (expanded) notificationCardBgExpanded else notificationCardBgCollapsed
-        )
-        views.setImageViewBitmap(
-            R.id.iv_notification_cover,
-            if (expanded) notificationCoverLarge else notificationCoverSmall
-        )
-        contentIntent?.let { views.setOnClickPendingIntent(R.id.notification_root, it) }
-        val playPauseIcon = if (pause) R.drawable.ic_play_24dp else R.drawable.ic_pause_24dp
-        val playPauseAction = if (pause) IntentAction.resume else IntentAction.pause
-        views.setImageViewResource(R.id.iv_notification_play_pause, playPauseIcon)
-        views.setContentDescription(
-            R.id.iv_notification_play_pause,
-            getString(if (pause) R.string.resume else R.string.pause)
-        )
-        aloudServicePendingIntent(playPauseAction)?.let {
-            views.setOnClickPendingIntent(R.id.iv_notification_play_pause, it)
-        }
-        if (expanded) {
-            aloudServicePendingIntent(IntentAction.prev)?.let {
-                views.setOnClickPendingIntent(R.id.iv_notification_prev, it)
-            }
-            aloudServicePendingIntent(IntentAction.next)?.let {
-                views.setOnClickPendingIntent(R.id.iv_notification_next, it)
-            }
-            aloudServicePendingIntent(IntentAction.addTimer)?.let {
-                views.setOnClickPendingIntent(R.id.iv_notification_timer, it)
-            }
-        }
-        bindNotificationProgress(views, expanded)
-        return views
-    }
-
-    private fun currentNotificationProgress(): ReadAloudProgress? {
-        val progress = readAloudProgress ?: return null
-        val chapterIndex = currentChapterIndex
-        if (chapterIndex >= 0 && progress.chapterIndex != chapterIndex) return null
-        return progress
-    }
-
-    private fun bindNotificationProgress(views: RemoteViews, expanded: Boolean) {
-        val progress = currentNotificationProgress()
-        val span = readAloudNotificationProgressSpan(progress)
-        if (span != null) {
-            views.setProgressBar(R.id.pb_notification_progress, span.max, span.progress, false)
-        } else {
-            views.setProgressBar(R.id.pb_notification_progress, 1, 0, false)
-        }
-        if (!expanded) return
-        when (progress?.kind) {
-            ReadAloudProgress.Kind.PARAGRAPH -> {
-                views.setTextViewText(
-                    R.id.tv_notification_progress_left,
-                    getString(R.string.read_aloud_paragraph_progress, progress.position + 1)
-                )
-                views.setTextViewText(
-                    R.id.tv_notification_progress_right,
-                    getString(R.string.read_aloud_notification_paragraph_total, progress.total)
-                )
-            }
-            ReadAloudProgress.Kind.TIME -> {
-                views.setTextViewText(
-                    R.id.tv_notification_progress_left,
-                    progress.position.toDurationTime()
-                )
-                views.setTextViewText(
-                    R.id.tv_notification_progress_right,
-                    progress.total.toDurationTime()
-                )
-            }
-            null -> {
-                if (sessionChapterCanStartWithoutText) {
-                    val pending = getString(R.string.read_aloud_time_pending)
-                    views.setTextViewText(R.id.tv_notification_progress_left, pending)
-                    views.setTextViewText(R.id.tv_notification_progress_right, pending)
-                } else {
-                    views.setTextViewText(
-                        R.id.tv_notification_progress_left,
-                        getString(R.string.read_aloud_paragraph_pending)
-                    )
-                    views.setTextViewText(
-                        R.id.tv_notification_progress_right,
-                        getString(R.string.read_aloud_notification_paragraph_total_pending)
-                    )
-                }
-            }
-        }
     }
 
     /**

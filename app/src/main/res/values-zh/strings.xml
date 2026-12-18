@@ -1503,8 +1503,6 @@
     <string name="read_aloud_paragraph_progress">段 %1$d</string>
     <string name="read_aloud_paragraph_pending">段 --</string>
     <string name="read_aloud_time_pending">--:--</string>
-    <string name="read_aloud_notification_paragraph_total">共 %1$d 段</string>
-    <string name="read_aloud_notification_paragraph_total_pending">共 -- 段</string>
     <string name="wait_download">待下载</string>
     <string name="cache_download_success">离线缓存完成</string>
     <string name="cache_download_failed">离线缓存失败</string>
