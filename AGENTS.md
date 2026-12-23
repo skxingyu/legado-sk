@@ -308,6 +308,7 @@ Activity 页面标题和正文标题不是“弹窗头”，不得为追求无�
   - ⚠️ **在 `onCreate` / `onViewCreated` 里注册布局回调是最高危场景**：此时控件必然未 attach。10024 的「朗读面板定位就绪才显示」重放时踩中此坑，10095~10100 期间「听书状态重进阅读页」必崩。
   - 回归锁：`ReadAloudPanelPositionGuardTest.panelsArePositionedBeforeRevealed` 含**反向断言**，禁止该函数体内再出现 `viewTreeObserver` / `removeOnGlobalLayoutListener`。
 
+- **朗读高亮是「记号笔背景」，不得改回文字变色（10149 确立）**：朗读段由 `TextLine.drawReadAloudHighlight` 在文字前画圆角半透明底块（`READ_ALOUD_HIGHLIGHT_ALPHA=0x40`、颜色随样式 `readAloudHighlightColor/Night/EInk`，默认日 `#808080`/夜 `#B0B0B0`/墨屏 `#000000`，按行跳过首行缩进）；`TextColumn`/`TextHtmlColumn` 不得再因 `isReadAloud` 改文字颜色；`isReadAloud` 保持 draw-time 派生并由 `invalidateReadAloudHighlight()` 失效，禁止落库/缓存状态；墨水屏保留朗读下划线、不画背景块。回归锁 `ReadAloudHighlightTest`。
 - **蓝牙按键映射与音量键：7 项与上游的有意差异不得合回上游形态**（台账 `docs/朗读引擎-上游对齐差异台账.md`）：① 音量键翻页闸门 `volumeKeyPage`/`volumeKeyPageOnPlay` 必须保留（上游已删），`handleVolumeKey` 里 `ACTION_PREVIOUS_PAGE`/`ACTION_NEXT_PAGE` **必须走 `handleKeyPage(direction, longPress)`**，否则长按连翻十几页并丢掉 600ms 防抖；② 音量键朗读态默认动作是翻页不是 `ACTION_NONE`（否则开了闸门的用户按键无反应）；③ 播放暂停键未朗读时走 `MediaButtonReceiver.readAloud()`，不得直调 `ui.toggleReadAloud()`（会绕过 `readAloudByMediaButton`/`mediaButtonOnExit`/`MEDIA_BUTTON`）；④ `readerInstanceRef` 只在 `onStart` 设置、**只在真 onDestroy 清**（`onStop` 里清会让熄屏蓝牙翻页失效）；⑤ 书源音频的预测字幕**只在绑定成功后**才替换 `mapping`（上游先替换后 bind，本服务 `sessionChapterCanStartWithoutText = true`，返回 null 后永不重试⇒整章预测静默失效）；⑥ 预测位置发布门槛必须走 `shouldPublishTextPosition(...)` 并同时管页码与 TTS 位置事件；⑦ **通知栏/锁屏的媒体会话 `onPlay()`/`onPause()` 必须直通 `resumeReadAloud()`/`pauseReadAloud()`**，禁止再先问 `handleReaderMediaKey(KEYCODE_MEDIA_PLAY_PAUSE)`（阅读页存活时该键默认 `ACTION_NONE` + `consumeWhenNone` 会吞掉暂停/继续；10128 修复）。回归锁 `BluetoothKeyMappingGuardTest` / `SourceAudioChapterTimerGuardTest` / `PredictedTextPositionTest` / `ReadAloudNotificationTransportGuardTest`。
 - **蓝牙按键映射入口在阅读菜单**（`R.id.menu_bluetooth_key_mapping`），**不在**朗读设置里；朗读设置 Basic 组只有「蓝牙朗读切段间隔」一行。`mediaButtonPerNext` 已按上游删除（常量、读点、pref 行、文案全删），不要复活。
 - **阅读排版预设按数组下标寻址**：`DefaultData.readConfigs` 由 `ReadBookConfig.getConfig(index)` 直接取用，`readStyleSelect` 是 **Int**。**只允许在数组末尾追加**，改名安全但要同步 `BuiltinPresetAssetTest.READ_PRESET_HEAD`；插入/重排会让存量用户当前排版整体位移。唯一比较预设**名字**的地方是 `ReadBookConfig.kt` 的 `isOldFormatConfigList`（旧格式迁移），改名经实跑验证不影响其布尔结果（下标 0 先命中 `||` 短路）。
@@ -398,11 +399,20 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10149` 递增**。
+> **下一次交付 versionCode 从 `10150` 递增**。
 
 ---
 
-- ✅ **10148（`3.26.121816c`）—— 当前交付，未发布**（系统 TTS 朗读参数对齐 MoRead）：
+- ✅ **10149（`3.26.122309c`）—— 当前交付，未发布**（朗读高亮改为记号笔背景标记）：
+  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `47794f51`（朗读高亮背景标记 + 回归锁）。
+  - **目标/取舍**：按作者要求做成番茄小说式「记号笔背景」而非文字变色。`TextLine.drawReadAloudHighlight` 在文字绘制前画圆角半透明底色（`READ_ALOUD_HIGHLIGHT_ALPHA=0x40`≈25%、圆角 4dp；按行跳过首行缩进）；朗读文字保持原色（`fastDrawTextLine` 用 `ReadBookConfig.textColor` + 纸墨混合，`TextColumn`/`TextHtmlColumn` 移除 `isReadAloud` 强调色分支，搜索高亮不变）。`isReadAloud` 仍是 draw-time 派生；暂停即消失，预测换页自动跟随。墨水屏保留朗读下划线、不画背景块。
+  - **可配置**：样式「颜色和背景」新增「朗读高亮颜色」行（日 `#808080` / 夜 `#B0B0B0` / 墨水屏 `#000000`，随样式保存 `readConfig.json`），改动即时刷新当前页；旧样式无该字段时取默认值，无需迁移。`BgTextConfigDialog` 同步接入（该弹窗当前无 UI 入口，仅源码接入）。
+  - **回归锁**：`ReadAloudHighlightTest` 5 项（填充色 alpha/RGB、两列不再读 `isReadAloud`、`TextLine` 背景/圆角/墨水屏守卫/fastDraw 普通色、三默认值、弹窗+Activity 接入）。
+  - **单测**：`testAppReleaseUnitTest` **409 项 / 10 失败 / 1 跳过**（失败集同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1；新增 5 项全过）。
+  - **模拟器实测（`emulator-5554` Android 14，10148→10149 覆盖，正式版 `firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 仍 `2026-12-18 16:27:44`）**：打开《星际：从清洁工开始》第 1 章朗读，灰底圆角记号笔、首行缩进跳过、文字保持原色、预测换页后跟随下一段（`test-records/verify-10149/aloud1.png` / `aloud2.png`）；暂停后高亮消失（`paused.png`）；「界面→颜色和背景」见新行「朗读高亮颜色 #FF808080」并可打开取色器（`style2.png` / `picker.png`）；改 lime `#C2E716` 确认后行值更新且恢复朗读底色即时变浅绿（`style3.png` / `aloud_green.png`），再恢复 `#FF808080`（`style_restored.png`）；`logcat -b crash` 本应用 0 条。⚠️ 未在平板/手机真机实测；墨水屏仅源码守卫；`BgTextConfigDialog` 无 UI 入口未实机打开。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `e9b213f7ffee98ab692e2797457081d9`）+ `legado_sk_3.26.122309c_10149_arm64-v8a.apk`（36,286,866 B，同 md5）+ `…_（共存版）.apk`（36,286,856 B，md5 `07adcffbe97f4eda7459a245d6285a81`）；aapt/apksigner 两包均 10149 / `3.26.122309c` / 阅读SK / arm64-v8a，签名 exit 0。
+  - **发布准备**：当前未发布、未推送；`release/` 中 10145/10146/10147/10148 旧包暂保留待确认。
+- ✅ **10148（`3.26.121816c`）—— 历史交付（被 10149 取代，未发布）**（系统 TTS 朗读参数对齐 MoRead）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `36cc93f3`（朗读参数 + 回归锁）。
   - **目标/取舍**：作者反馈平板/手机系统 TTS（MultiTTS 度小贤）不如 LDPlayer 里 MoRead 音量足、音质干净；对比 MoRead 源码后按作者确认全部对齐三处：`TTSReadAloudService` 的 `speak()` 传 `KEY_PARAM_VOLUME=1.0`（`ttsSpeakParams`）、初始化 `setPitch(1f)`、未记住音色时 `setVoice(defaultVoice)`；不新增音色选择入口。
   - **回归锁**：`ReadAloudSystemTtsParamsGuardTest` 2 项（speak 两处传 `ttsSpeakParams` + 音量 1.0；初始化 `setPitch(1f)`、`setVoice(defaultVoice)`；无 null 参数回退）。
@@ -421,17 +431,6 @@ uiautomator2 / ADB
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `6b90c46aca53d9ab346e51f05a42ed78`）+ `legado_sk_3.26.121811c_10147_arm64-v8a.apk`（36,284,206 B）+ `…_（共存版）.apk`（36,283,763 B，md5 `042d0a26b99f746a05a3a084b730b551`）；aapt/apksigner 两包均 10147 / `3.26.121811c` / 阅读SK / arm64-v8a，签名 exit 0。
   - **发布准备**：发布说明草稿 `companion/发布说明-10147.md`（含检查清单）；当前未发布、未推送。`release/` 中 10146/10145 旧包暂保留待确认。
   - **平板覆盖（2026-12-18）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版）10146→10147 覆盖成功，`versionCode=10147`、`versionName=3.26.121811c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条。测试手机本次未连接，10147 尚未装手机。
-- ✅ **10146（`3.26.121613c`）—— 历史交付（被 10148 取代，未发布）**（听书通知改自定义卡片 + 进度条，解决亮色封面白字看不清）：
-  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `23d8e7c0`（通知卡片/进度/配色）+ `3878bd82`（系统 colorized 深色背景）。
-  - **根因**：听书通知原来是系统 `MediaStyle` 卡片，`METADATA_KEY_ART=封面` 让 SystemUI 用封面做背景；浅色封面会生成浅底而系统仍用白字（平板实拍确认）→ 看不清。且 `METADATA_KEY_DURATION` 被注释、`PlaybackState.setState` 位置传的是段号，进度条不出现。
-  - **修法**：`BaseReadAloudService.createNotification()` 改为自绘 RemoteViews（`notification_read_aloud_expanded/collapsed.xml`，不设 MediaStyle），保留 MediaSession 供蓝牙/媒体键；封面取主色后压暗到固定亮度阈值（`readaloud/ReadAloudNotificationHelper.kt`，`MAX_CARD_LUMA=60`）+ 固定白字 + 系统 colorized 深色底，任意封面都保证对比度；卡片按钮为定时/上一章/暂停继续/下一章，点卡片进 `AudioPlayActivity`；进度条复用 `ReadAloudProgress`（TTS 显示「段 x / 共 y 段」，书源音频显示 mm:ss），`publishParagraphProgress`/`publishTimeProgress` 触发节流刷新 RemoteViews（TTS 300ms / 音频 1000ms），不重发 MediaMetadata。
-  - **回归锁**：`ReadAloudNotificationCardTest` 6 项（浅色封面压暗后亮度 ≤60 且底部更暗、暗色封面保色相、段落/单段/时间/空进度映射）。
-  - **模拟器实测（`emulator-5554` Android 14，10139→10146 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 同装，`firstInstallTime` 仍 `2026-09-21 10:09:56`）**：展开卡片（深色底 + 封面缩略图 + 章节名 + 「正在朗读: 书名」+ 四按钮 + 进度条 + 段 x/共 y 段）、折叠卡片（封面+标题+播放钮+进度条）、暂停/继续/定时（+10 分钟）、下一章（段 progress 重置）、点卡片进听书页、TTS 进度随朗读更新；浅色封面（白底蓝调）下白字清晰；`logcat -b crash` 本应用 0 条。⚠️ **未测锁屏展示**（模拟器无锁屏），也未测书源音频（模拟器无可用书源音频）；真机由作者验证。
-  - **行为变化**：去掉 MediaStyle 后系统媒体卡片能力（Quick Settings 媒体轮播 / 输出切换与投屏图标 / 锁屏系统媒体控制）不再出现；硬件/蓝牙媒体键仍由 MediaSession/`MediaButtonReceiver` 处理。
-  - **单测**：`testAppReleaseUnitTest` **401 项 / 10 失败 / 1 跳过**，失败集与 10145 同基线（`CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1）。
-  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `8a6e22311a4d2bb57f6fad9aafa4802a`）+ `legado_sk_3.26.121613c_10146_arm64-v8a.apk`（36,290,039 B）+ `…_（共存版）.apk`（36,289,759 B，md5 `6e9e34f6aa38f407a513ac95e9bdd6a3`）。aapt/apksigner：两个包均为 10146 / `3.26.121613c` / 阅读SK / arm64-v8a，签名 exit 0。⚠️ `release/` 中 10145 的两个旧包**暂保留**（从未发布 Release，按规矩删除前待作者确认）。
-  - **测试手机覆盖（2026-12-16）**：`Q8YTYDBUSK6XOBPJ`（22041211AC / rubens / Android 14，只装正式版）10127→10146 覆盖成功，`versionCode=10146`、`versionName=3.26.121613c`、`firstInstallTime` 仍 `2026-10-30 17:31:43`、`crash` buffer 本应用 0 条；按作者要求留作实际使用，**再决定是否发布**。
-  - **发布准备**：发布说明草稿已备 `companion/发布说明-10146.md`（含发布前检查清单；当前未发布、未推送）。
 ### 7.1 环境快照（已逐项核对）
 
 | 项 | 值 |
