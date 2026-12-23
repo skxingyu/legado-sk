@@ -110,6 +110,7 @@ import io.legado.app.ui.book.read.config.BluetoothKeyMapping
 import io.legado.app.ui.book.read.config.BluetoothKeyMappingDialog
 import io.legado.app.ui.book.read.creation.AiCreationDialog
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
+import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.READ_ALOUD_HIGHLIGHT_COLOR
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.READ_MENU_BG_COLOR
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_ACCENT_COLOR
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_COLOR
@@ -3246,6 +3247,14 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             TEXT_ACCENT_COLOR -> {
                 setCurTextAccentColor(color)
+                postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6, 9, 11))
+                if (AppConfig.readBarStyleFollowPage) {
+                    postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
+                }
+            }
+
+            READ_ALOUD_HIGHLIGHT_COLOR -> {
+                setCurReadAloudHighlightColor(color)
                 postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6, 9, 11))
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)

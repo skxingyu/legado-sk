@@ -407,6 +407,24 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/row_read_aloud_highlight_color"
+                style="@style/ReadColorRow">
+
+                <TextView
+                    android:id="@+id/tv_read_aloud_highlight_color"
+                    style="@style/ReadColorRowTitle"
+                    android:text="@string/read_aloud_highlight_color" />
+
+                <View
+                    android:id="@+id/vw_read_aloud_highlight_color_swatch"
+                    style="@style/ReadColorRowSwatch" />
+
+                <TextView
+                    android:id="@+id/tv_read_aloud_highlight_color_value"
+                    style="@style/ReadColorRowValue" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/row_menu_bg_color"
                 style="@style/ReadColorRow">
 

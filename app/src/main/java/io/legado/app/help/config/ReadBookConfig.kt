@@ -35,6 +35,11 @@ import splitties.init.appCtx
 import java.io.File
 import androidx.core.graphics.drawable.toDrawable
 
+const val READ_ALOUD_HIGHLIGHT_ALPHA = 0x40
+
+fun readAloudHighlightFillColor(color: Int): Int =
+    (color and 0x00FFFFFF) or (READ_ALOUD_HIGHLIGHT_ALPHA shl 24)
+
 /**
  * 阅读界面配置
  */
@@ -84,6 +89,7 @@ object ReadBookConfig {
     var bgMeanColor: Int = 0
     val textColor: Int get() = durConfig.curTextColor()
     val textAccentColor: Int get() = durConfig.curTextAccentColor()
+    val readAloudHighlightColor: Int get() = durConfig.curReadAloudHighlightColor()
     var isNineBgImg = false
 
     init {
@@ -773,6 +779,7 @@ object ReadBookConfig {
         }
         config.curTextColor()
         config.curTextAccentColor()
+        config.curReadAloudHighlightColor()
         return config
     }
 
@@ -801,6 +808,9 @@ object ReadBookConfig {
         private var textAccentColor: String = "#E53935",//白天强调文字颜色
         private var textAccentColorNight: String = "#FE4D55",//夜间强调文字颜色
         private var textAccentColorEInk: String = "#000000",
+        private var readAloudHighlightColor: String = "#808080",//白天朗读高亮底色
+        private var readAloudHighlightColorNight: String = "#B0B0B0",//夜间朗读高亮底色
+        private var readAloudHighlightColorEInk: String = "#000000",
         private var readMenuBgColor: String? = "",
         private var readMenuBgColorNight: String? = "",
         private var readMenuBgColorEInk: String? = "",
@@ -1010,6 +1020,25 @@ object ReadBookConfig {
             initAccentColorInt = true
         }
 
+        @Transient
+        private var readAloudHighlightColorIntEInk = -1
+
+        @Transient
+        private var readAloudHighlightColorIntNight = -1
+
+        @Transient
+        private var readAloudHighlightColorInt = -1
+
+        @Transient
+        private var initReadAloudHighlightColorInt = false
+
+        private fun initReadAloudHighlightColorInt() {
+            readAloudHighlightColorIntEInk = colorOrDefault(readAloudHighlightColorEInk, "#000000")
+            readAloudHighlightColorIntNight = colorOrDefault(readAloudHighlightColorNight, "#B0B0B0")
+            readAloudHighlightColorInt = colorOrDefault(readAloudHighlightColor, "#808080")
+            initReadAloudHighlightColorInt = true
+        }
+
         fun setCurReadMenuBgColor(color: Int) {
             when {
                 AppConfig.isEInkMode -> readMenuBgColorEInk = "#${color.hexString}"
@@ -1092,6 +1121,36 @@ object ReadBookConfig {
                 AppConfig.isEInkMode -> textAccentColorIntEInk
                 AppConfig.isNightTheme -> textAccentColorIntNight
                 else -> textAccentColorInt
+            }
+        }
+
+        fun setCurReadAloudHighlightColor(color: Int) {
+            when {
+                AppConfig.isEInkMode -> {
+                    readAloudHighlightColorEInk = "#${color.hexString}"
+                    readAloudHighlightColorIntEInk = color
+                }
+
+                AppConfig.isNightTheme -> {
+                    readAloudHighlightColorNight = "#${color.hexString}"
+                    readAloudHighlightColorIntNight = color
+                }
+
+                else -> {
+                    readAloudHighlightColor = "#${color.hexString}"
+                    readAloudHighlightColorInt = color
+                }
+            }
+        }
+
+        fun curReadAloudHighlightColor(): Int {
+            if (!initReadAloudHighlightColorInt) {
+                initReadAloudHighlightColorInt()
+            }
+            return when {
+                AppConfig.isEInkMode -> readAloudHighlightColorIntEInk
+                AppConfig.isNightTheme -> readAloudHighlightColorIntNight
+                else -> readAloudHighlightColorInt
             }
         }
 
@@ -1279,6 +1338,9 @@ object ReadBookConfig {
             "textAccentColor" to textAccentColor,
             "textAccentColorNight" to textAccentColorNight,
             "textAccentColorEInk" to textAccentColorEInk,
+            "readAloudHighlightColor" to readAloudHighlightColor,
+            "readAloudHighlightColorNight" to readAloudHighlightColorNight,
+            "readAloudHighlightColorEInk" to readAloudHighlightColorEInk,
             "readMenuBgColor" to readMenuBgColor.orEmpty(),
             "readMenuBgColorNight" to readMenuBgColorNight.orEmpty(),
             "readMenuBgColorEInk" to readMenuBgColorEInk.orEmpty(),
@@ -1289,6 +1351,9 @@ object ReadBookConfig {
             "textAccentColorInt" to textAccentColorInt,
             "textAccentColorIntNight" to textAccentColorIntNight,
             "textAccentColorIntEInk" to textAccentColorIntEInk,
+            "readAloudHighlightColorInt" to readAloudHighlightColorInt,
+            "readAloudHighlightColorIntNight" to readAloudHighlightColorIntNight,
+            "readAloudHighlightColorIntEInk" to readAloudHighlightColorIntEInk,
             "pageAnim" to pageAnim,
             "pageAnimEInk" to pageAnimEInk,
             "textFont" to textFont,

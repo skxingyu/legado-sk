@@ -81,6 +81,7 @@ class BgTextConfigDialog : BaseReaderSheetDialogFragment(R.layout.dialog_read_bg
         const val BG_COLOR = 122
         const val TEXT_ACCENT_COLOR = 123
         const val READ_MENU_BG_COLOR = 124
+        const val READ_ALOUD_HIGHLIGHT_COLOR = 125
     }
 
     private val binding by viewBinding(DialogReadBgTextBinding::bind)
@@ -278,6 +279,14 @@ class BgTextConfigDialog : BaseReaderSheetDialogFragment(R.layout.dialog_read_bg
                 .setShowAlphaSlider(false)
                 .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
                 .setDialogId(TEXT_ACCENT_COLOR)
+                .show(requireActivity())
+        }
+        binding.tvReadAloudHighlightColor.setOnClickListener {
+            ColorPickerDialog.newBuilder()
+                .setColor(curReadAloudHighlightColor())
+                .setShowAlphaSlider(false)
+                .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
+                .setDialogId(READ_ALOUD_HIGHLIGHT_COLOR)
                 .show(requireActivity())
         }
         binding.tvBgColor.setOnClickListener {

@@ -85,13 +85,13 @@ data class TextColumn(
             ChapterProvider.contentPaint
         }
         val textColor = when {
-            textLine.isReadAloud || isSearchResult -> ReadBookConfig.textAccentColor
+            isSearchResult -> ReadBookConfig.textAccentColor
             styleMask and io.legado.app.data.entities.BookmarkStyle.TEXT_COLOR != 0 -> {
                 effectColor(io.legado.app.data.entities.BookmarkStyle.TEXT_COLOR)
             }
             else -> ReadBookConfig.textColor
         }
-        val enablePaperInk = !textLine.isReadAloud && !isSearchResult
+        val enablePaperInk = !isSearchResult
         if (textPaint.color != textColor) {
             textPaint.color = textColor
         }

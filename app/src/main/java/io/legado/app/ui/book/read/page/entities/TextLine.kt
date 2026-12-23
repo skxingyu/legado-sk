@@ -11,12 +11,14 @@ import io.legado.app.help.PaintPool
 import io.legado.app.help.book.isImage
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.ReadBookConfig
+import io.legado.app.help.config.readAloudHighlightFillColor
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
 import io.legado.app.service.BaseReadAloudService
 import io.legado.app.ui.book.read.page.ContentTextView
 import io.legado.app.ui.book.read.page.entities.TextPage.Companion.emptyTextPage
 import io.legado.app.ui.book.read.page.entities.column.BaseColumn
+import io.legado.app.ui.book.read.page.entities.column.TextBaseColumn
 import io.legado.app.ui.book.read.page.entities.column.TextColumn
 import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.utils.canvasrecorder.CanvasRecorderFactory
@@ -65,10 +67,10 @@ data class TextLine(
     var bookmarkColumnCount = 0
 
     /**
-     * 朗读红字是唯一 aloudPosition 的绘制期投影，不是存储状态：
+     * 朗读高亮是唯一 aloudPosition 的绘制期投影，不是存储状态：
      * 本行所属段落（全局段号 paragraphNum）包含朗读位置、章节一致且引擎播放中才为 true。
      * 段落归属判定与引擎 nowSpeak 定位使用同一个 TextChapter.getParagraphNum，
-     * 保证红字与声音永远指向同一段；高亮失效由朗读状态事件触发重绘，
+     * 保证高亮与声音永远指向同一段；高亮失效由朗读状态事件触发重绘，
      * 显示变化由换页全量重绘覆盖，任何地方都不写行级高亮状态。
      */
     val isReadAloud: Boolean
@@ -176,6 +178,9 @@ data class TextLine(
     }
 
     private fun drawTextLine(view: ContentTextView, canvas: Canvas) {
+        if (isReadAloud) {
+            drawReadAloudHighlight(canvas)
+        }
         if (checkFastDraw()) {
             fastDrawTextLine(view, canvas)
         } else {
@@ -201,6 +206,33 @@ data class TextLine(
         }
     }
 
+    private fun drawReadAloudHighlight(canvas: Canvas) {
+        if (AppConfig.isEInkMode) return
+        val left = lineStart + indentWidth
+        var right = left
+        for (i in columns.indices) {
+            val column = columns[i] as? TextBaseColumn ?: continue
+            if (column.charData.isBlank() || column.end <= left) continue
+            if (column.end > right) right = column.end
+        }
+        if (right <= left) return
+        val paint = PaintPool.obtain()
+        paint.isAntiAlias = true
+        paint.color = readAloudHighlightFillColor(ReadBookConfig.readAloudHighlightColor)
+        val textPaint = if (isTitle) ChapterProvider.titlePaint else ChapterProvider.contentPaint
+        val fontMetrics = textPaint.fontMetrics
+        val baseline = lineBase - lineTop
+        val padH = 2f.dpToPx()
+        val padV = 1f.dpToPx()
+        val top = (baseline + fontMetrics.ascent - padV).coerceAtLeast(0f)
+        val bottom = (baseline + fontMetrics.descent + padV).coerceAtMost(height)
+        if (bottom > top) {
+            val radius = 4f.dpToPx()
+            canvas.drawRoundRect(left - padH, top, right + padH, bottom, radius, radius, paint)
+        }
+        PaintPool.recycle(paint)
+    }
+
     @SuppressLint("NewApi")
     private fun fastDrawTextLine(view: ContentTextView, canvas: Canvas) {
         val textPaint = if (isTitle) {
@@ -208,11 +240,7 @@ data class TextLine(
         } else {
             ChapterProvider.contentPaint
         }
-        val textColor = if (isReadAloud) {
-            ReadBookConfig.textAccentColor
-        } else {
-            ReadBookConfig.textColor
-        }
+        val textColor = ReadBookConfig.textColor
         if (textPaint.color != textColor) {
             textPaint.color = textColor
         }
@@ -235,7 +263,7 @@ data class TextLine(
             x = startX + offsetX,
             y = lineBase - lineTop,
             paint = paint,
-            enableBlend = !isReadAloud
+            enableBlend = true
         )
         PaintPool.recycle(paint)
         for (i in columns.indices) {

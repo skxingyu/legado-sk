@@ -56,6 +56,7 @@ import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.model.ReadBook
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
+import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.READ_ALOUD_HIGHLIGHT_COLOR
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.READ_MENU_BG_COLOR
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_ACCENT_COLOR
 import io.legado.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_COLOR
@@ -244,6 +245,14 @@ class ReadStyleDialog : BaseReaderSheetDialogFragment(R.layout.dialog_read_book_
                 .setShowAlphaSlider(false)
                 .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
                 .setDialogId(TEXT_ACCENT_COLOR)
+                .show(requireActivity())
+        }
+        rowReadAloudHighlightColor.setOnClickListener {
+            ColorPickerDialog.newBuilder()
+                .setColor(ReadBookConfig.durConfig.curReadAloudHighlightColor())
+                .setShowAlphaSlider(false)
+                .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
+                .setDialogId(READ_ALOUD_HIGHLIGHT_COLOR)
                 .show(requireActivity())
         }
         rowBgColor.setOnClickListener {
@@ -544,6 +553,7 @@ class ReadStyleDialog : BaseReaderSheetDialogFragment(R.layout.dialog_read_book_
             tvTextColorValue,
             tvBgColorValue,
             tvTextAccentColorValue,
+            tvReadAloudHighlightColorValue,
             tvMenuBgColorValue,
             tvReadMenuAlphaValue,
             tvBgAlphaValue,
@@ -691,10 +701,12 @@ class ReadStyleDialog : BaseReaderSheetDialogFragment(R.layout.dialog_read_book_
         val bgIsImage = config.curBgType() != 0
         val bgColor = currentBgColorForPicker()
         val textAccentColor = config.curTextAccentColor()
+        val readAloudHighlightColor = config.curReadAloudHighlightColor()
         val menuColor = config.curReadMenuBgColor() ?: defaultReadMenuBgColor()
         tvTextColorValue.text = textColor.toHexText()
         tvBgColorValue.text = if (bgIsImage) "图片" else bgColor.toHexText()
         tvTextAccentColorValue.text = textAccentColor.toHexText()
+        tvReadAloudHighlightColorValue.text = readAloudHighlightColor.toHexText()
         tvMenuBgColorValue.text = config.curReadMenuBgColor()?.toHexText() ?: getString(R.string.btn_default_s)
         updateReadMenuAlphaRow()
         updateBgAlphaRow()
@@ -705,6 +717,7 @@ class ReadStyleDialog : BaseReaderSheetDialogFragment(R.layout.dialog_read_book_
             colorSwatch(bgColor)
         }
         vwTextAccentColorSwatch.background = colorSwatch(textAccentColor)
+        vwReadAloudHighlightColorSwatch.background = colorSwatch(readAloudHighlightColor)
         vwMenuBgColorSwatch.background = colorSwatch(menuColor)
         ivBgPreview.setImageDrawable(config.curBgDrawable(88.dpToPx(), 88.dpToPx()))
     }

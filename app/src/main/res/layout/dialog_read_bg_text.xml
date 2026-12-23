@@ -151,6 +151,22 @@
 
     </LinearLayout>
 
+    <io.legado.app.ui.widget.text.StrokeTextView
+        android:id="@+id/tv_read_aloud_highlight_color"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginLeft="6dp"
+        android:layout_marginRight="6dp"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center"
+        android:padding="6dp"
+        android:singleLine="true"
+        android:text="@string/read_aloud_highlight_color"
+        android:textSize="14sp"
+        app:isBottomBackground="true"
+        tools:ignore="HardcodedText" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

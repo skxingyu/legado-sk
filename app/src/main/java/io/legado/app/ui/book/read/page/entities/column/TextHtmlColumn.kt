@@ -75,7 +75,7 @@ data class TextHtmlColumn(
             return
         }
         textPaint.run {
-            color = if (textLine.isReadAloud || isSearchResult) {
+            color = if (isSearchResult) {
                 ReadBookConfig.textAccentColor
             } else {
                 mTextColor ?: ReadBookConfig.textColor
@@ -89,7 +89,7 @@ data class TextHtmlColumn(
     }
 
     private fun drawText(view: ContentTextView, canvas: Canvas, y: Float, textPaint: TextPaint) {
-        val enablePaperInk = linkUrl == null && !textLine.isReadAloud && !isSearchResult
+        val enablePaperInk = linkUrl == null && !isSearchResult
         backgroundColor?.takeIf { it != Color.TRANSPARENT }?.let { color ->
             val oldColor = textPaint.color
             textPaint.color = color
