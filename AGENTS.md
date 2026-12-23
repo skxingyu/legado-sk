@@ -413,6 +413,7 @@ uiautomator2 / ADB
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `e9b213f7ffee98ab692e2797457081d9`）+ `legado_sk_3.26.122309c_10149_arm64-v8a.apk`（36,286,866 B，同 md5）+ `…_（共存版）.apk`（36,286,856 B，md5 `07adcffbe97f4eda7459a245d6285a81`）；aapt/apksigner 两包均 10149 / `3.26.122309c` / 阅读SK / arm64-v8a，签名 exit 0。
   - **发布准备**：当前未发布、未推送；`release/` 中 10145/10146/10147/10148 旧包暂保留待确认。
   - **平板覆盖（2026-12-23）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版 `io.legado.app.c`）10148→10149 覆盖成功，`versionCode=10149`、`versionName=3.26.122309c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条；界面与听感由作者手动验证。
+  - **手机覆盖（2026-12-23）**：`Q8YTYDBUSK6XOBPJ`（Redmi 22041211AC / rubens / Android 14，只装正式版，无 sk2）10148→10149 覆盖成功，`versionCode=10149`、`versionName=3.26.122309c`、`firstInstallTime` 仍 `2026-10-30 17:31:43`、`crash` buffer 本应用 0 条；由作者手动测试。
 - ✅ **10148（`3.26.121816c`）—— 历史交付（被 10149 取代，未发布）**（系统 TTS 朗读参数对齐 MoRead）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `36cc93f3`（朗读参数 + 回归锁）。
   - **目标/取舍**：作者反馈平板/手机系统 TTS（MultiTTS 度小贤）不如 LDPlayer 里 MoRead 音量足、音质干净；对比 MoRead 源码后按作者确认全部对齐三处：`TTSReadAloudService` 的 `speak()` 传 `KEY_PARAM_VOLUME=1.0`（`ttsSpeakParams`）、初始化 `setPitch(1f)`、未记住音色时 `setVoice(defaultVoice)`；不新增音色选择入口。
