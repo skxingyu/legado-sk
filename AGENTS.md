@@ -399,11 +399,21 @@ uiautomator2 / ADB
 > - ⚠️ **它的 versionCode 区间（10066–10072）不作为递增基线**，因为该分支未合并回 main。
 > - 若作者明确点名该分支并要求在其上工作，那是**本次对话的一次性例外**，做完仍回到「默认 main」。
 >
-> **下一次交付 versionCode 从 `10150` 递增**。
+> **下一次交付 versionCode 从 `10151` 递增**。
 
 ---
 
-- ✅ **10149（`3.26.122309c`）—— 当前交付，未发布**（朗读高亮改为记号笔背景标记）：
+- ✅ **10150（`3.26.122408c`）—— 当前交付，未发布**（豆包引擎支持长按选择音色）：
+  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `6868c524`（豆包长按选音色 + 回归锁）。
+  - **目标/取舍**：按作者确认方案（A 复用现有 `VoicePickerDialog` 搜索+试听；默认音色独立层写 `DoubaoVoices.defaultVoiceId` 的 `doubao_tts_pref/doubao_voice_id`，不改 AI 选角键；选音色不热刷新正在播放的朗读，下一次 `play`/`refreshTtsRoute` 生效）。
+  - **入口与兼容**：`ReadAloudEnginePlugin` 新增 `voicePickerDirectory`/`savePickedVoice`；`SpeakEngineDialog` 插件行长按优先级 `manageActivityClass` > `voicePickerDirectory`（有管理页的 Next/HTTP 等行为不变），豆包 `manageActivityClass=null` 且内置目录为空时 `unavailableReason="内置音色表缺失"`、长按不弹 picker（`showVoicePicker` guard `dir.voices.isEmpty()`）；无选中标记/搜索/试听由现有弹窗提供；返回键关闭不保存。
+  - **生效逻辑**：`DoubaoVoices.resolveVoice()` AI 多角色未开启（`AiMultiVoiceConfig.enabled=false`）直接返回所选默认音色（无效则首个可用/兜底常量），开启时默认层作为叙述者/对白回落；`DoubaoReadAloudService` 章节快照 `chapterVoice`（`currentChapterVoice()` 取默认层，roleMark 关闭时整章实际生效音色兜底）、`play`/`refreshTtsRoute` 清快照、分镜/性别选角仍按原逻辑并回落默认层；未选择保持原行为。
+  - **回归锁**：`DoubaoVoicePickerGuardTest` 3 项源码守卫（长按入口/保存/无热刷新；resolveVoice 分支顺序；服务门控/快照/清除/分镜门控）。
+  - **单测**：`testAppReleaseUnitTest` **412 项 / 10 失败 / 1 跳过**（失败集同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1；新增 3 项全过）。
+  - **模拟器实测（`emulator-5554` Android 14，10149→10150 覆盖，正式版 `firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 仍 `2026-12-18 16:27:44`）**：打开《星际：从清洁工开始》第 1 章；听书页引擎框长按豆包行弹 `VoicePickerDialog`（374 音色+搜索+试听），返回关闭不保存；选「阳光甜妹」picker 关闭、普通点击豆包行不弹 picker；全局切换后 pill 变豆包、播放启动 `DoubaoReadAloudService` 正常；播放中再选「邻家女孩」不重创建服务/播放继续；停止后 crash 0（`test-records/verify-10150/`）。⚠️ 未真机实测；`VoicePickerDialog` 无选中标记/偏好回显，音色实际生效仅源码+守卫测试；AI 多角色开/关切换未真机验证。
+  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `c22830289e93a40ad6391859d58ea2ca`）+ `legado_sk_3.26.122408c_10150_arm64-v8a.apk`（36,288,480 B，同 md5）+ `…_（共存版）.apk`（36,288,373 B，md5 `00e7a05c9bbda8be0fb500caff706dc6`）；aapt/apksigner 两包均 10150 / `3.26.122408c` / 阅读SK / arm64-v8a，签名 exit 0。
+  - **发布准备**：当前未发布、未推送；`release/` 已清理 10145~10149 旧包，仅保留当前 3 个 APK。
+- ✅ **10149（`3.26.122309c`）—— 历史交付（被 10150 取代，未发布）**（朗读高亮改为记号笔背景标记）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `47794f51`（朗读高亮背景标记 + 回归锁）。
   - **目标/取舍**：按作者要求做成番茄小说式「记号笔背景」而非文字变色。`TextLine.drawReadAloudHighlight` 在文字绘制前画圆角半透明底色（`READ_ALOUD_HIGHLIGHT_ALPHA=0x40`≈25%、圆角 4dp；按行跳过首行缩进）；朗读文字保持原色（`fastDrawTextLine` 用 `ReadBookConfig.textColor` + 纸墨混合，`TextColumn`/`TextHtmlColumn` 移除 `isReadAloud` 强调色分支，搜索高亮不变）。`isReadAloud` 仍是 draw-time 派生；暂停即消失，预测换页自动跟随。墨水屏保留朗读下划线、不画背景块。
   - **可配置**：样式「颜色和背景」新增「朗读高亮颜色」行（日 `#808080` / 夜 `#B0B0B0` / 墨水屏 `#000000`，随样式保存 `readConfig.json`），改动即时刷新当前页；旧样式无该字段时取默认值，无需迁移。`BgTextConfigDialog` 同步接入（该弹窗当前无 UI 入口，仅源码接入）。
@@ -411,7 +421,7 @@ uiautomator2 / ADB
   - **单测**：`testAppReleaseUnitTest` **409 项 / 10 失败 / 1 跳过**（失败集同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1；新增 5 项全过）。
   - **模拟器实测（`emulator-5554` Android 14，10148→10149 覆盖，正式版 `firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 仍 `2026-12-18 16:27:44`）**：打开《星际：从清洁工开始》第 1 章朗读，灰底圆角记号笔、首行缩进跳过、文字保持原色、预测换页后跟随下一段（`test-records/verify-10149/aloud1.png` / `aloud2.png`）；暂停后高亮消失（`paused.png`）；「界面→颜色和背景」见新行「朗读高亮颜色 #FF808080」并可打开取色器（`style2.png` / `picker.png`）；改 lime `#C2E716` 确认后行值更新且恢复朗读底色即时变浅绿（`style3.png` / `aloud_green.png`），再恢复 `#FF808080`（`style_restored.png`）；`logcat -b crash` 本应用 0 条。⚠️ 未在平板/手机真机实测；墨水屏仅源码守卫；`BgTextConfigDialog` 无 UI 入口未实机打开。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `e9b213f7ffee98ab692e2797457081d9`）+ `legado_sk_3.26.122309c_10149_arm64-v8a.apk`（36,286,866 B，同 md5）+ `…_（共存版）.apk`（36,286,856 B，md5 `07adcffbe97f4eda7459a245d6285a81`）；aapt/apksigner 两包均 10149 / `3.26.122309c` / 阅读SK / arm64-v8a，签名 exit 0。
-  - **发布准备**：当前未发布、未推送；`release/` 中 10145/10146/10147/10148 旧包暂保留待确认。
+  - **发布准备**：当时未发布、未推送（`release/` 中 10145~10148 旧包当时暂保留，10150 收集后已清理）。
   - **平板覆盖（2026-12-23）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版 `io.legado.app.c`）10148→10149 覆盖成功，`versionCode=10149`、`versionName=3.26.122309c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条；界面与听感由作者手动验证。
   - **手机覆盖（2026-12-23）**：`Q8YTYDBUSK6XOBPJ`（Redmi 22041211AC / rubens / Android 14，只装正式版，无 sk2）10148→10149 覆盖成功，`versionCode=10149`、`versionName=3.26.122309c`、`firstInstallTime` 仍 `2026-10-30 17:31:43`、`crash` buffer 本应用 0 条；由作者手动测试。
 - ✅ **10148（`3.26.121816c`）—— 历史交付（被 10149 取代，未发布）**（系统 TTS 朗读参数对齐 MoRead）：
@@ -423,16 +433,7 @@ uiautomator2 / ADB
   - **平板覆盖（2026-12-18）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版）10147→10148 覆盖成功，`versionCode=10148`、`versionName=3.26.121816c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条；听感待作者实测。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `70335ef922fbad4b888daaef4a328692`）+ `legado_sk_3.26.121816c_10148_arm64-v8a.apk`（36,284,645 B）+ `…_（共存版）.apk`（36,284,489 B，md5 `77bc4aad4709f6cf0c900928cadb4504`）；aapt/apksigner 两包均 10148 / `3.26.121816c` / 阅读SK / arm64-v8a，签名 exit 0。
   - **发布准备**：当前未发布、未推送；`release/` 中 10145/10146/10147 旧包暂保留待确认。
-- ✅ **10147（`3.26.121811c`）—— 历史交付（被 10148 取代，未发布）**（听书通知改回系统媒体卡片 + 进度条/封面动态压暗）：
-  - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `8aaa90f2`（系统媒体卡片/进度/封面压暗）+ `510ce0a6`（压暗阈值 60）。
-  - **目标/取舍**：10146 自绘卡片在 Android 12+ 会带系统标题行（「阅读SK · 朗读 · 现在」+ 折叠箭头，无法隐藏）；按作者要求改为音乐 App 同款系统媒体卡片（`NotificationCompat.MediaStyle` + `MediaSessionCompat`），无标题行、整卡封面背景、进度条可拖动。
-  - **封面可读性**：`readaloud/ReadAloudNotificationHelper.kt` 先把封面按平均亮度压暗到 ≤60/255（`MAX_ARTWORK_LUMA=60`，暗色封面保持原样）并限尺寸 320px，再作为 `METADATA_KEY_ART` / `setLargeIcon` 交给系统；系统媒体卡片文字固定白色，亮/暗模式下均保证深色背景+白字对比度。
-  - **进度**：`METADATA_KEY_DURATION` + `PlaybackState` position 驱动系统进度条（`upMediaSessionPlaybackState` 用 `notificationPositionMs`）；TTS 用 `readAloudTtsProgressTimeline` 按朗读单元字符比例与语速倍率（120 字/分 × 语速）估算时间轴（系统只显示 mm:ss），拖动由 `MediaSessionCompat.Callback.onSeekTo` → `readAloudTtsSeekIndex` 反查段落后 `seekToReadAloudProgress(syncView=true)`；书源音频用真实毫秒（500ms 节流 `publishMediaProgress`）。进度更新只改 MediaSession 状态，不重建通知。
-  - **回归锁**：`ReadAloudNotificationCardTest` 7 项（浅色封面压暗亮度 ≤61、暗色封面不变、TTS 字符比例时间轴、拖动反查与边界、空列表）；全量单测 **402 项 / 10 失败 / 1 跳过**（同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1）。
-  - **模拟器实测（`emulator-5554` Android 14，10146→10147 覆盖，`firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 同装 10147）**：系统媒体卡片无系统标题行、整卡封面背景；浅色封面在亮色/暗色模式下均压暗为深色底+白字可读（`test-records/verify-10147/preview_light2.png` / `preview_dark2.png`）；暂停/继续、上一章/下一章、点卡片进听书页可用；拖动进度条实测跳到第 52 段（`Read aloud seek: paragraph=52`）；`logcat -b crash` 本应用 0 条。⚠️ 未测锁屏展示（模拟器无锁屏）与 HyperOS 真机实际渲染；Android 14 原生媒体卡底部不显示时间文字（HyperOS 样式以真机为准）。
-  - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `6b90c46aca53d9ab346e51f05a42ed78`）+ `legado_sk_3.26.121811c_10147_arm64-v8a.apk`（36,284,206 B）+ `…_（共存版）.apk`（36,283,763 B，md5 `042d0a26b99f746a05a3a084b730b551`）；aapt/apksigner 两包均 10147 / `3.26.121811c` / 阅读SK / arm64-v8a，签名 exit 0。
-  - **发布准备**：发布说明草稿 `companion/发布说明-10147.md`（含检查清单）；当前未发布、未推送。`release/` 中 10146/10145 旧包暂保留待确认。
-  - **平板覆盖（2026-12-18）**：`HA1KAPWG`（Lenovo TB-9707F，只装正式版）10146→10147 覆盖成功，`versionCode=10147`、`versionName=3.26.121811c`、`firstInstallTime` 仍 `2026-10-30 14:00:50`、`crash` buffer 本应用 0 条。测试手机本次未连接，10147 尚未装手机。
+
 ### 7.1 环境快照（已逐项核对）
 
 | 项 | 值 |
