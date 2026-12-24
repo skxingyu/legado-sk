@@ -7,6 +7,7 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.utils.getPrefString
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookTtsVoiceBinding
+import io.legado.app.help.tts.AiMultiVoiceConfig
 import io.legado.app.help.tts.BookTtsAutomationConfig
 import io.legado.app.model.ReadBook
 import io.legado.app.plugin.TtsVoiceDirectory
@@ -75,10 +76,15 @@ object DoubaoVoices {
         }
 
     /**
-     * 当前朗读音色：AI/手动绑定（book_tts_voice_bindings，engineId=doubao）优先，
-     * 其次引擎默认音色，最后第一个内置音色。
+     * 当前朗读音色：AI 多角色开启时 AI/手动绑定优先，其次引擎默认音色，最后第一个内置音色；
+     * AI 多角色关闭时忽略选角配置，统一用长按选择的默认音色（未选则第一个内置音色）。
      */
     fun resolveVoice(): String {
+        val fallback = all().firstOrNull()?.id ?: "zh_female_wenroutaozi_uranus_bigtts"
+        val selectedDefault = defaultVoiceId?.takeIf { byId(it) != null }
+        if (!AiMultiVoiceConfig.enabled) {
+            return selectedDefault ?: fallback
+        }
         // 1) AI 角色设置里的「旁白发音人」：内置目录分支写的是 PreferKey.aiNarratorSpeakerId，
         //    值是复合 id（doubao\nvoiceId）。这是用户显式选择，优先级最高。
         runCatching { appCtx.getPrefString(PreferKey.aiNarratorSpeakerId) }.getOrNull()
@@ -95,12 +101,7 @@ object DoubaoVoices {
             }
         }
         // 3) 引擎默认
-        defaultVoiceId?.let { voiceId ->
-            if (byId(voiceId) != null) {
-                return voiceId
-            }
-        }
-        val fallback = all().firstOrNull()?.id ?: "zh_female_wenroutaozi_uranus_bigtts"
+        selectedDefault?.let { return it }
         return fallback
     }
 

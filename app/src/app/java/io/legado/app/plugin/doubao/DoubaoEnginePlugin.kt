@@ -1,6 +1,7 @@
 package io.legado.app.plugin.doubao
 
 import io.legado.app.plugin.ReadAloudEnginePlugin
+import io.legado.app.plugin.TtsVoiceDirectory
 import io.legado.app.service.ReadAloudEngineType
 
 /**
@@ -24,6 +25,12 @@ object DoubaoEnginePlugin : ReadAloudEnginePlugin {
 
     override val cacheSynthesizer: io.legado.app.plugin.TtsCacheSynthesizer =
         DoubaoTtsCacheSynthesizer
+
+    override val voicePickerDirectory: TtsVoiceDirectory? = DoubaoVoiceDirectory
+
+    override fun savePickedVoice(voiceId: String) {
+        DoubaoVoices.defaultVoiceId = DoubaoVoices.parseGlobal(voiceId) ?: voiceId
+    }
 
     override val unavailableReason: String?
         get() = if (DoubaoVoices.all().isEmpty()) "内置音色表缺失" else null

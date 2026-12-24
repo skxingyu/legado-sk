@@ -8,6 +8,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookTtsVoiceBinding
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.tts.AiMultiVoiceConfig
 import io.legado.app.help.tts.AiTtsStoryboardHelper
 import io.legado.app.help.tts.BookTtsAutomationConfig
 import io.legado.app.help.tts.BookTtsCastingCoordinator
@@ -56,6 +57,13 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
     private var storyboardKey: String? = null
 
     private var storyboardPrefetchJob: Job? = null
+
+    /** 当前章的单一音色快照：选音色不打断本章，跨章或重新开始朗读才生效。 */
+    @Volatile
+    private var chapterVoiceKey: String? = null
+
+    @Volatile
+    private var chapterVoiceId: String? = null
 
     /** 分镜预取：读到本章时顺带把后几章的分析做掉，已缓存的跳过。 */
     private val storyboardPrefetchChapters = 3
@@ -127,8 +135,9 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
      * 没有分镜、开关关闭、或分镜区间对不上时，退化为整段一个片段。
      */
     private suspend fun buildChunks(text: String): List<VoiceChunk> {
-        val narrator = DoubaoVoices.resolveVoice()
+        val narrator = currentChapterVoice()
         val single = listOf(VoiceChunk(text, narrator, null))
+        if (!AiMultiVoiceConfig.enabled) return single
         if (!appCtx.getPrefBoolean(io.legado.app.constant.PreferKey.readAloudRoleMark, true)) return single
         val board = ensureStoryboard() ?: return single
         val probe = text.trim().replace(Regex("\\s+"), "")
@@ -256,7 +265,7 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
 
         // 3) 最后才走官方路由（含性别兜底 / 引擎默认）
         val fallbackInfo = TtsVoiceInfo(
-            id = DoubaoVoices.globalVoiceId(DoubaoVoices.resolveVoice()),
+            id = DoubaoVoices.globalVoiceId(currentChapterVoice()),
             name = "",
             gender = "unknown",
             locale = "zh-CN"
@@ -303,8 +312,26 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
         ReadAloudDebugLog.add("选角", message)
     }
 
+    private fun currentChapterVoice(): String {
+        val key = textChapter?.let {
+            "${it.chapter.bookUrl}#${it.chapter.index}#${AiMultiVoiceConfig.enabled}"
+        }
+        val cached = chapterVoiceId
+        if (key != null && cached != null && chapterVoiceKey == key) return cached
+        return DoubaoVoices.resolveVoice().also {
+            chapterVoiceKey = key
+            chapterVoiceId = it
+        }
+    }
+
     private suspend fun resolveVoiceFor(text: String): String {
-        val fallback = DoubaoVoices.resolveVoice()
+        val fallback = currentChapterVoice()
+        if (!AiMultiVoiceConfig.enabled) {
+            lastRoleName = null
+            lastVoiceId = fallback
+            refreshFloatingSpeakerLabel()
+            return fallback
+        }
         // 朗读设置里的「角色标注」开关：关闭时统一旁白，不做逐段角色切换。
         if (!appCtx.getPrefBoolean(io.legado.app.constant.PreferKey.readAloudRoleMark, true)) {
             lastRoleName = null
@@ -369,6 +396,7 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
      * 已缓存（loadCached 命中）直接跳过；串行执行，避免并发打爆模型接口。
      */
     private fun scheduleStoryboardPrefetch() {
+        if (!AiMultiVoiceConfig.enabled) return
         storyboardPrefetchJob?.cancel()
         storyboardPrefetchJob = scope.launch {
             val book = ReadBook.book ?: return@launch
@@ -446,6 +474,7 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
     }
 
     private suspend fun ensureStoryboard(): ChapterStoryboard? {
+        if (!AiMultiVoiceConfig.enabled) return null
         val book = ReadBook.book ?: return null
         val chapter = textChapter?.chapter ?: return null
         val key = "${book.bookUrl}#${chapter.index}#${chapter.title}"
@@ -491,6 +520,8 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
     }
 
     override fun play() {
+        chapterVoiceKey = null
+        chapterVoiceId = null
         exoPlayer.stop()
         applyPlaybackRate()
         if (!requestFocus()) return
@@ -532,7 +563,9 @@ class DoubaoReadAloudService : BaseReadAloudService(), Player.Listener {
     }
 
     override fun refreshTtsRoute() {
-        DoubaoVoices.resolveVoice()
+        chapterVoiceKey = null
+        chapterVoiceId = null
+        currentChapterVoice()
         playCurrentParagraph()
     }
 

@@ -73,7 +73,7 @@ import java.io.File
  * tts引擎管理
  */
 class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
-    Toolbar.OnMenuItemClickListener {
+    Toolbar.OnMenuItemClickListener, VoicePickerDialog.Callback {
 
     private val binding by viewBinding(DialogRecyclerViewBinding::bind)
     private val viewModel: SpeakEngineViewModel by viewModels()
@@ -85,6 +85,7 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
     private val pluginRows = arrayListOf<Pair<RadioButton, ReadAloudEnginePlugin>>()
     private val scriptEngineRows = arrayListOf<ScriptEngineRow>()
     private val scriptEngineIds = hashSetOf<String>()
+    private var pickingVoicePlugin: ReadAloudEnginePlugin? = null
     private val callBack: CallBack? get() = parentFragment as? CallBack
     private val importDocResult = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
@@ -125,6 +126,11 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
             row.isChecked = unavailable == null && ttsEngine == plugin.engineId
             row.alpha = if (unavailable == null) 1f else 0.45f
         }
+    }
+
+    override fun onVoicePicked(voiceId: String) {
+        pickingVoicePlugin?.savePickedVoice(voiceId)
+        pickingVoicePlugin = null
     }
 
     private fun refreshScriptEngineRows() {
@@ -212,8 +218,31 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                     }
                     cbName.setOnLongClickListener {
                         val manageActivity = plugin.manageActivityClass
+                        if (manageActivity != null) {
+                            startActivity(android.content.Intent(requireContext(), manageActivity))
+                            return@setOnLongClickListener true
+                        }
+                        val directory = plugin.voicePickerDirectory
                             ?: return@setOnLongClickListener false
-                        startActivity(android.content.Intent(requireContext(), manageActivity))
+                        val reason = plugin.unavailableReason
+                        if (reason != null) {
+                            toastOnUi("${plugin.engineLabel}：$reason")
+                            return@setOnLongClickListener true
+                        }
+                        val options = directory.listVoices().map { voice ->
+                            VoicePickerDialog.VoiceOption(voice.id, voice.name.ifBlank { voice.id })
+                        }
+                        if (options.isEmpty()) {
+                            toastOnUi("${plugin.engineLabel}：没有可选音色")
+                            return@setOnLongClickListener true
+                        }
+                        pickingVoicePlugin = plugin
+                        VoicePickerDialog.show(
+                            childFragmentManager,
+                            plugin.engineId,
+                            plugin.engineLabel,
+                            options
+                        )
                         true
                     }
                 }

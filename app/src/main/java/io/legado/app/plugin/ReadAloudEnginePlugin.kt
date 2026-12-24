@@ -43,4 +43,13 @@ interface ReadAloudEnginePlugin {
      * 不静默回退其他引擎）。内置语音包引擎（百度）提供离线逐段合成实现。
      */
     val cacheSynthesizer: TtsCacheSynthesizer? get() = null
+
+    /**
+     * 引擎选择界面长按本引擎行时的音色目录；null 表示不提供此入口
+     * （有 manageActivityClass 时仍优先走管理页）。
+     */
+    val voicePickerDirectory: TtsVoiceDirectory? get() = null
+
+    /** 保存引擎选择界面长按选中的音色（参数为 [voicePickerDirectory] 返回的 id）。 */
+    fun savePickedVoice(voiceId: String) = Unit
 }
