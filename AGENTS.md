@@ -403,7 +403,7 @@ uiautomator2 / ADB
 
 ---
 
-- ✅ **10150（`3.26.122408c`）—— 当前交付，未发布**（豆包引擎支持长按选择音色）：
+- ✅ **10150（`3.26.122408c`）—— 当前交付，已发布 Pre-release `v3.26.122408-10150`（2026-12-27）**（豆包引擎支持长按选择音色）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `6868c524`（豆包长按选音色 + 回归锁）。
   - **目标/取舍**：按作者确认方案（A 复用现有 `VoicePickerDialog` 搜索+试听；默认音色独立层写 `DoubaoVoices.defaultVoiceId` 的 `doubao_tts_pref/doubao_voice_id`，不改 AI 选角键；选音色不热刷新正在播放的朗读，下一次 `play`/`refreshTtsRoute` 生效）。
   - **入口与兼容**：`ReadAloudEnginePlugin` 新增 `voicePickerDirectory`/`savePickedVoice`；`SpeakEngineDialog` 插件行长按优先级 `manageActivityClass` > `voicePickerDirectory`（有管理页的 Next/HTTP 等行为不变），豆包 `manageActivityClass=null` 且内置目录为空时 `unavailableReason="内置音色表缺失"`、长按不弹 picker（`showVoicePicker` guard `dir.voices.isEmpty()`）；无选中标记/搜索/试听由现有弹窗提供；返回键关闭不保存。
@@ -412,7 +412,7 @@ uiautomator2 / ADB
   - **单测**：`testAppReleaseUnitTest` **412 项 / 10 失败 / 1 跳过**（失败集同基线 `CacheTaskStoreTest` 9 + `ReadBookConfigTest` 1；新增 3 项全过）。
   - **模拟器实测（`emulator-5554` Android 14，10149→10150 覆盖，正式版 `firstInstallTime` 仍 `2026-10-15 18:55:12`；sk2 仍 `2026-12-18 16:27:44`）**：打开《星际：从清洁工开始》第 1 章；听书页引擎框长按豆包行弹 `VoicePickerDialog`（374 音色+搜索+试听），返回关闭不保存；选「阳光甜妹」picker 关闭、普通点击豆包行不弹 picker；全局切换后 pill 变豆包、播放启动 `DoubaoReadAloudService` 正常；播放中再选「邻家女孩」不重创建服务/播放继续；停止后 crash 0（`test-records/verify-10150/`）。⚠️ 未真机实测；`VoicePickerDialog` 无选中标记/偏好回显，音色实际生效仅源码+守卫测试；AI 多角色开/关切换未真机验证。
   - **产物**：`release/legado-sk-arm64-v8a.apk`（md5 `c22830289e93a40ad6391859d58ea2ca`）+ `legado_sk_3.26.122408c_10150_arm64-v8a.apk`（36,288,480 B，同 md5）+ `…_（共存版）.apk`（36,288,373 B，md5 `00e7a05c9bbda8be0fb500caff706dc6`）；aapt/apksigner 两包均 10150 / `3.26.122408c` / 阅读SK / arm64-v8a，签名 exit 0。
-  - **发布准备**：当前未发布、未推送；`release/` 已清理 10145~10149 旧包，仅保留当前 3 个 APK。
+  - **发布**：已推送 main 并发布 Pre-release `v3.26.122408-10150`（2026-12-27，tag 指向 `aff9ca26`）；Release 资产 `legado_sk_3.26.122408c_10150_arm64-v8a.apk`（36,288,480 B）与 `legado_sk_3.26.122408c_10150_arm64-v8a_sk2-coexist.apk`（36,288,373 B）已上传并复核；`release/` 已清理 10145~10149 旧包，仅保留当前 3 个 APK。
   - **手机覆盖（2026-12-24）**：`Q8YTYDBUSK6XOBPJ`（Redmi 22041211AC / rubens / Android 14，只装正式版）10149→10150 覆盖成功，`versionCode=10150`、`versionName=3.26.122408c`、`firstInstallTime` 仍 `2026-10-30 17:31:43`、`crash` buffer 本应用 0 条；由作者手动测试。
 - ✅ **10149（`3.26.122309c`）—— 历史交付（被 10150 取代，未发布）**（朗读高亮改为记号笔背景标记）：
   - 分支 **main**。**无 DB 迁移**（仍 119）。提交 `47794f51`（朗读高亮背景标记 + 回归锁）。
