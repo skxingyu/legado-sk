@@ -460,6 +460,7 @@ shell 选择：默认 Git Bash（POSIX）；原生 Windows 工具 / `.ps1` / 需
 - `companion\发布版更新原文-releasenotes.md` —— GitHub Releases 逐版作者原文全文（备份至 10037，可 grep）。
 - `companion\发布说明-<versionCode>.md` —— 逐版 GitHub Release 发布说明草稿（本地文件名对应版本号，如 `发布说明-10086.md`）；发布前照此写 `gh release create --notes-file`。⚠️ 资产名用 ASCII 后缀 `_sk2-coexist`。
 - `companion\基底重植方法论与10036记录.md` —— **基底重植方法论**（新枝重植怎么做、通用移植原则）+ **⭐ 重植完整性核查方法**（§2，下次重植必跑）+ 10036 那次重植的定性。⚠️ **不是待执行方案**，其中的逐项移植清单已删除（行号已过期）。
+- `companion\番茄小说书源维护.md` —— 番茄小说外置书源（`release\fanqie-app-book-source.json`）维护手册：接口/关键函数/失效排查/导入验证/变更记录；书源再次失效先读它。
 
 **已确认不存在、且不再计划创建的配套文档**（历史上有引用，2026-09-29 清理时核对：这些文件从未存在过，**不要按旧引用去找**）：
 - `companion\编译注意事项与排错手册.md` —— 内容已由本文件 §3「本机环境与正式命令」+「长命令和构建失败」覆盖，**不另建**。
